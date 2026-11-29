@@ -17,9 +17,9 @@ import (
 //
 // Its name, icon and link always; its tasks only while the vault is open,
 // computed by the program „Aufgaben für Homes“ with its own key and only
-// the areas it reads. They leave the vault with their text (the next
-// question names people): the owner chose this on 2026-11-15, laib
-// docs/DATA.md records it, and the person sees it when granting the
+// the areas it reads. They leave the vault as counts, never a name (owner
+// 2026-11-29; until then also with the next question's text, chosen
+// 2026-11-15, laib docs/DATA.md), and the person sees it when granting the
 // program its areas. Closed, the answer has no tasks, and Homes keeps the
 // ones it got last; the archive keeps nothing of them outside the vault.
 
@@ -47,10 +47,8 @@ type homesAufgabe struct {
 }
 
 const (
-	saysHomesZeile   = "Deine Nachrichten, Kontakte und Mails, gesichert und durchsuchbar"
-	saysHomesFragen  = "Wer zu wem gehört: dein Archiv fragt nach."
-	saysHomesPflege  = "Dein Archiv hat etwas zum Aufräumen gefunden."
-	saysHomesNaechst = "Als Nächstes: "
+	saysHomesZeile  = "Deine Nachrichten, Kontakte und Mails, gesichert und durchsuchbar"
+	saysHomesWartet = "Das wartet in deinem Archiv, bis du es öffnest."
 )
 
 func (w *Web) homesVertrag(rw http.ResponseWriter, r *http.Request) {
@@ -77,11 +75,12 @@ func (w *Web) homesVertrag(rw http.ResponseWriter, r *http.Request) {
 }
 
 // homesAufgaben are the person's tasks, worked out in the open vault by
-// the program „Aufgaben für Homes“: a missing key, the open questions and
-// suggestions (Beziehungen), what the Datenpfleger found (Kontakte,
-// Notizen); one row each with its count and the next one's text. false
-// while the vault is closed or the program has no grant: Homes keeps
-// what it had.
+// the program „Aufgaben für Homes“: a missing key, and one row that says
+// exactly what waits (owner 2026-11-29): „Archiv: 3 Fragen, 12 Vorschläge,
+// 4 zum Aufräumen“ — the open questions, the suggestions (Beziehungen and
+// Fürs Telefonbuch) and what the Datenpfleger found, as counts only, never
+// a name; its tap opens the archive. false while the vault is closed or
+// the program has no grant: Homes keeps what it had.
 func (w *Web) homesAufgaben(basis string) ([]homesAufgabe, bool) {
 	innen, auf := w.P.Aufgaben.offen()
 	if !auf {
@@ -92,41 +91,28 @@ func (w *Web) homesAufgaben(basis string) ([]homesAufgabe, bool) {
 		out = append(out, homesAufgabe{ID: "schluessel", Titel: "Im Archiv fehlt ein Schlüssel", Warum: "Ohne ihn kommt nicht alles in dein Archiv.",
 			Link: basis + "/tresor/quellen", Art: "schluessel"})
 	}
+	fragen, vorschlaege, aufraeumen := 0, 0, 0
 	n := w.Umfeld.NetzFuer(innen)
 	if n != nil {
-		fs := n.Fragen()
-		if zahl := len(fs) + n.Erkannt(w.Umfeld.Stand(), w.Umfeld.modellDa()).Vorschlaege(); zahl > 0 {
-			warum := saysHomesFragen
-			if len(fs) > 0 {
-				warum = saysHomesNaechst + frageSatz(fs[0])
-			}
-			out = append(out, homesAufgabe{ID: "fragen", Titel: "Im Archiv: " + anzahl(zahl, "Frage", "Fragen") + " offen", Warum: warum, Link: basis + "/tresor"})
-		}
+		fragen, vorschlaege = len(n.Fragen()), n.Erkannt(w.Umfeld.Stand(), w.Umfeld.modellDa()).Vorschlaege()
 	}
-	if t, _, ok := w.telefonbuchStand(innen); ok && t.Zahl() > 0 && w.P.Telefonbuch.auf() { // a count only, never a name (owner 2026-11-29)
-		out = append(out, homesAufgabe{ID: "telefonbuch", Titel: "Fürs Telefonbuch: " + anzahl(t.Zahl(), "Vorschlag", "Vorschläge") + " im Archiv", Link: basis + telefonbuchTabPfad})
+	if t, _, ok := w.telefonbuchStand(innen); ok && w.P.Telefonbuch.auf() {
+		vorschlaege += t.Zahl()
 	}
 	if innen.darf(tresor.Kontakte, tresor.Lesen) && innen.darf(tresor.Notizen, tresor.Lesen) {
-		if zahl, erst := w.pflege.zaehlen(innen, n, w.jetzt(), false), w.pflege.erster(); zahl > 0 {
-			warum := saysHomesPflege
-			if erst != "" {
-				warum = saysHomesNaechst + erst
-			}
-			out = append(out, homesAufgabe{ID: "aufraeumen", Titel: anzahl(zahl, "Ding", "Dinge") + " zum Aufräumen im Archiv", Warum: warum, Link: basis + "/tresor/pflege"})
+		aufraeumen = w.pflege.zaehlen(innen, n, w.jetzt(), false)
+	}
+	var teile []string
+	for _, x := range []struct {
+		n          int
+		eins, mehr string
+	}{{fragen, "Frage", "Fragen"}, {vorschlaege, "Vorschlag", "Vorschläge"}, {aufraeumen, "zum Aufräumen", "zum Aufräumen"}} {
+		if x.n > 0 {
+			teile = append(teile, anzahl(x.n, x.eins, x.mehr))
 		}
 	}
-	return out, true
-}
-
-// frageSatz is a question as one line: „Wie steht Ben zu Clara?“.
-func frageSatz(f Frage) string {
-	switch {
-	case f.Gruppe != nil:
-		return "Wie würdest du die Gruppe „" + f.Gruppe.Titel + "“ nennen?"
-	case f.Kennen:
-		return "Kennen sich " + f.X.Name + " und " + f.Y.Name + "?"
-	case f.Ich:
-		return "Wie steht " + f.X.Name + " zu dir?"
+	if len(teile) > 0 {
+		out = append(out, homesAufgabe{ID: "wartet", Titel: "Archiv: " + strings.Join(teile, ", "), Warum: saysHomesWartet, Link: basis + "/tresor"})
 	}
-	return "Wie steht " + f.X.Name + " zu " + f.Y.Name + "?"
+	return out, true
 }

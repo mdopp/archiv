@@ -32,7 +32,8 @@ type Eingelesen struct {
 	Am     time.Time `json:"am"`
 	Datei  string    `json:"datei"` // the packet, or the backup
 	Zahlen Zahlen    `json:"zahlen"`
-	Anzahl int       `json:"anzahl"` // packets or backups imported since the vault was made
+	Anzahl int       `json:"anzahl"`          // packets or backups imported since the vault was made
+	Summe  int       `json:"summe,omitempty"` // their messages (Zahlen.Nachrichten) since this was counted (Homes' report, homes.go)
 }
 
 // Gepackt is the last backup of a source that became a packet.
@@ -95,11 +96,11 @@ func (p *Protokoll) fehlerLoesen(quelle, datei string) {
 func (p *Protokoll) Eingelesen(quelle, datei string, z Zahlen, am time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	n := 0
+	n, summe := 0, 0
 	if alt := p.LetzterImport[quelle]; alt != nil {
-		n = alt.Anzahl
+		n, summe = alt.Anzahl, alt.Summe
 	}
-	p.LetzterImport[quelle] = &Eingelesen{Am: am, Datei: datei, Zahlen: z, Anzahl: n + 1}
+	p.LetzterImport[quelle] = &Eingelesen{Am: am, Datei: datei, Zahlen: z, Anzahl: n + 1, Summe: summe + z.Nachrichten()}
 	p.fehlerLoesen(quelle, datei)
 	p.speichern()
 }

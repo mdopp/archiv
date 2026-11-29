@@ -85,4 +85,9 @@
 # kante_seite.go „Weiß ich nicht“ — kept, never asked again, „unbekannt“ on the person, set anew on the edge
 # page; telefonbuch.go every RELATED type in German, x-ex-partner read): apps/ at 28,637, the minimum;
 # owner 2026-11-29 (Archiv-Durchsicht: Sofort-Korrekturen), owner approved 2026-11-29 „Ja“.
-28638 apps
+# 28691: raised 2026-11-29 with an easier opening (+53: freigaben.go — „Alles wie immer · ändern“, the boxes
+# under /tresor/freigaben with Speichern, asked only at the first opening and for a new program; homes.go — one
+# row of counts for Homes, no name; protokoll.go the cumulative count per source for Homes' report; the passkey
+# first on the closed page; the „Seit dem letzten Mal“ card moved to Homes, ADR 0005 §2): apps/ at 28,690, the
+# minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
+28691 apps

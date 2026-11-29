@@ -111,14 +111,25 @@ func TestHomesVertrag(t *testing.T) {
 	a := homesHolen(t, wt)
 	n := ut.u.Netz()
 	fs := n.Fragen()
-	want := len(fs) + n.Erkannt(ut.u.Stand(), false).Vorschlaege()
-	f := homesZeile(a, "fragen")
-	if want == 0 || len(fs) == 0 || f.Titel != "Im Archiv: "+anzahl(want, "Frage", "Fragen")+" offen" || f.Warum != saysHomesNaechst+frageSatz(fs[0]) ||
+	vs := n.Erkannt(ut.u.Stand(), false).Vorschlaege()
+	f := homesZeile(a, "wartet")
+	if len(fs) == 0 || !strings.HasPrefix(f.Titel, "Archiv: "+anzahl(len(fs), "Frage", "Fragen")) ||
 		f.Link != "https://archiv.box.test/tresor" || a.Link != "https://archiv.box.test/tresor" || a.Name != "Dein Archiv" {
-		t.Fatalf("open: %+v, want %d questions, next %q", a, want, frageSatz(fs[0]))
+		t.Fatalf("open: %+v, want %d questions", a, len(fs))
 	}
-	if !strings.HasPrefix(f.Warum, saysHomesNaechst+"Wie ") && !strings.HasPrefix(f.Warum, saysHomesNaechst+"Kennen ") {
-		t.Errorf("the next question's text: %q", f.Warum)
+	if vs > 0 && !strings.Contains(f.Titel, anzahl(vs, "Vorschlag", "Vorschläge")) {
+		t.Errorf("the suggestions are not counted: %q, want %d", f.Titel, vs)
+	}
+	if len(*a.Aufgaben) != 1 {
+		t.Errorf("one row says what waits, got %+v", *a.Aufgaben)
+	}
+	// counts only, never a name (owner 2026-11-29)
+	for _, q := range fs {
+		for _, name := range []string{q.X.Name, q.Y.Name} {
+			if name != "" && (strings.Contains(f.Titel, name) || strings.Contains(f.Warum, name)) {
+				t.Errorf("a name in Homes' row: %+v", f)
+			}
+		}
 	}
 	if homesZeile(a, "schluessel").ID != "" {
 		t.Errorf("a key missing although all are there: %+v", a.Aufgaben)
@@ -132,8 +143,8 @@ func TestHomesVertrag(t *testing.T) {
 		if err != nil || d.IsDir() || strings.Contains(p, "tresor") {
 			return nil
 		}
-		if b, _ := os.ReadFile(p); strings.Contains(string(b), f.Warum) {
-			t.Errorf("%s holds a question's text", p)
+		if b, _ := os.ReadFile(p); strings.Contains(string(b), f.Titel) {
+			t.Errorf("%s holds Homes' row", p)
 		}
 		return nil
 	})

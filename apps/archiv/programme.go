@@ -47,7 +47,7 @@ var programme = []programm{
 	{progDatenpfleger, "Datenpfleger", "findet, was in Kontakten, Kalendern und Fotos aufzuräumen ist, und merkt sich dein „Passt so“",
 		tresor.Rechte{tresor.Notizen: ls, tresor.Kontakte: l, tresor.Beziehungen: l}},
 	// archiv ADR 0001 §4, homes ADR 0003: reads only, writes nothing in the vault; what it hands over leaves it
-	{progAufgaben, "Aufgaben für Homes", "zeigt deine offenen Fragen, was aufzuräumen ist und wie viele Vorschläge fürs Telefonbuch es gibt in Homes unter „Deine Aufgaben“, mit dem Text der nächsten Frage; dieser Text liegt dann bei Homes, außerhalb des Tresors",
+	{progAufgaben, "Aufgaben für Homes", "zeigt in Homes unter „Deine Aufgaben“ in einer Zeile, wie viele Fragen, Vorschläge und Dinge zum Aufräumen in deinem Archiv warten, nur als Zahlen, ohne Namen; diese Zahlen liegen dann bei Homes, außerhalb des Tresors",
 		tresor.Rechte{tresor.Beziehungen: l, tresor.Kontakte: l, tresor.Notizen: l}},
 	// owner 2026-11-29: its own program, deselectable; what she takes leaves the vault at her tap
 	{progTelefonbuch, "Fürs Telefonbuch", "schlägt Gruppen, „Kennengelernt über“ und Zusätze für dein Telefonbuch vor; was du übernimmst, geht an Homes und auf dein Telefon",
@@ -143,6 +143,29 @@ func (fw *Freigabenwahl) Letzte() tresor.Freigaben {
 		}
 	}
 	return beschnitten(f)
+}
+
+// offen says what the person has not chosen yet: erst, nothing at all (her
+// first opening, or no choice kept); else the names of the programs her
+// kept choice does not name (nachgereicht). The opening asks for these
+// once; otherwise it says one line (owner 2026-11-29, decision 7).
+func (fw *Freigabenwahl) offen() (erst bool, neue []string) {
+	if fw == nil || fw.Datei == "" {
+		return true, nil
+	}
+	fw.mu.Lock()
+	defer fw.mu.Unlock()
+	b, err := os.ReadFile(fw.Datei)
+	var f tresor.Freigaben
+	if err != nil || json.Unmarshal(b, &f) != nil {
+		return true, nil
+	}
+	for _, id := range nachgereicht {
+		if _, gewaehlt := f[id]; !gewaehlt {
+			neue = append(neue, programmName(id))
+		}
+	}
+	return false, neue
 }
 
 func (fw *Freigabenwahl) merken(f tresor.Freigaben) {
