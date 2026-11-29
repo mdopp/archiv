@@ -145,10 +145,15 @@ func (n *Netz) uebernahme(x, y, art string) Uebernahme {
 func uebernahmeSignieren(secret, person string, now time.Time, weg bool, zeilen ...uebernahmeZeile) (d, s string) {
 	nonce := make([]byte, 16)
 	rand.Read(nonce)
-	b, _ := json.Marshal(uebernahmePaket{Person: person, Am: now.UTC(), Nonce: hex.EncodeToString(nonce), Weg: weg, Zeilen: zeilen})
+	return homesSignieren(secret, uebernahmeVersion, uebernahmePaket{Person: person, Am: now.UTC(), Nonce: hex.EncodeToString(nonce), Weg: weg, Zeilen: zeilen})
+}
+
+// homesSignieren is a packet for Homes: d its JSON, s the HMAC over version + d.
+func homesSignieren(secret, version string, paket any) (d, s string) {
+	b, _ := json.Marshal(paket)
 	d = base64.RawURLEncoding.EncodeToString(b)
 	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte(uebernahmeVersion + d))
+	m.Write([]byte(version + d))
 	return d, base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
@@ -168,28 +173,38 @@ func (w *Web) homesVerbunden() bool { return w.HomesSecret != "" && w.HomesInter
 
 // homesSchreiben posts z to Homes (weg: takes it back), within ten seconds.
 func (w *Web) homesSchreiben(ctx context.Context, z uebernahmeZeile, weg bool) error {
-	if !w.homesVerbunden() {
-		return errKeinHomes
-	}
-	ctx, aus := context.WithTimeout(ctx, 10*time.Second)
-	defer aus()
 	d, s := uebernahmeSignieren(w.HomesSecret, w.Person, w.jetzt(), weg, z)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.HomesIntern+uebernahmePfad, strings.NewReader(url.Values{"d": {d}, "s": {s}}.Encode()))
+	_, err := w.homesPosten(ctx, uebernahmePfad, d, s)
+	return err
+}
+
+// homesPosten posts a signed packet to Homes' pfad within ten seconds and
+// answers its body on 200.
+func (w *Web) homesPosten(ctx context.Context, pfad, d, s string) ([]byte, error) {
+	if !w.homesVerbunden() {
+		return nil, errKeinHomes
+	}
+	ctx, aus := context.WithTimeout(ctx, homesFrist)
+	defer aus()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.HomesIntern+pfad, strings.NewReader(url.Values{"d": {d}, "s": {s}}.Encode()))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode != http.StatusOK {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("Homes %s: %s", resp.Status, strings.TrimSpace(string(b)))
+		return nil, fmt.Errorf("Homes %s: %s", resp.Status, strings.TrimSpace(string(b[:min(len(b), 512)])))
 	}
-	return nil
+	return b, nil
 }
+
+// homesFrist is how long Homes has to answer a packet.
+var homesFrist = 10 * time.Second
 
 func (w *Web) jetzt() time.Time {
 	if w.Now != nil {

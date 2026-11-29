@@ -371,7 +371,6 @@ func (u *Umfeld) Runde(ctx context.Context, innen Innen) {
 	u.paareRunde(ctx, innen, n, ks)
 	u.hinweiseRunde(ctx, innen, n, ks)
 	u.herkunftRunde(ctx, innen, n, ks)
-	u.telefonbuchRunde(n, ks)
 }
 
 // haushalt reads the household book into tab.Haushalt; on a refusal or

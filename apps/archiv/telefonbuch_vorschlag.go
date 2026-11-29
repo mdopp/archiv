@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -148,17 +147,6 @@ func ohneZeit(t time.Time) int {
 		return 1
 	}
 	return 0
-}
-
-// telefonbuchRunde counts the suggestions after a round, for the log:
-// a number, never a name.
-func (u *Umfeld) telefonbuchRunde(n *Netz, ks []buchKarte) {
-	if n == nil {
-		return
-	}
-	if z := telefonbuchVorschlaege(ks, n.telefonbuchSicht()).Zahl(); z > 0 {
-		log.Printf("archiv: Fürs Telefonbuch: %d Vorschläge", z)
-	}
 }
 
 // inGruppe: the card is in the group g already (as Homes compares: case aside).

@@ -25,7 +25,7 @@ const (
 )
 
 // tabs are the workplace's parts, in their order: path value, word.
-var tabs = [][2]string{{"fragen", "Fragen"}, {"nahe", "Steht nahe"}, {"stammbaum", "Stammbaum"}, {"gruppen", "Gruppen"}}
+var tabs = [][2]string{{"fragen", "Fragen"}, {"nahe", "Steht nahe"}, {"stammbaum", "Stammbaum"}, {"gruppen", "Gruppen"}, {"telefonbuch", "Telefonbuch"}}
 
 // arbeitsplatz writes the tabs and the chosen one (?tab=, Fragen by
 // default). Fragen shows the visit's portion (Netz.Portion) and counts
@@ -57,6 +57,8 @@ func (w *Web) arbeitsplatz(b *strings.Builder, r *http.Request, bereit bool) {
 		b.WriteString(w.toast(n, r.URL.Query().Get("getan"), "/tresor?tab=stammbaum"))
 	case tab == "nahe":
 		naheListe(b, n)
+	case tab == "telefonbuch":
+		w.telefonbuchTab(b, r)
 	case tab == "gruppen":
 		gruppenTab(b, n, r.URL.Query().Get("alle") != "")
 		b.WriteString(w.toast(n, r.URL.Query().Get("getan"), gruppenTabPfad))
@@ -76,6 +78,7 @@ func (w *Web) arbeitsplatz(b *strings.Builder, r *http.Request, bereit bool) {
 		return
 	}
 	w.erkanntZeile(b, n)
+	w.telefonbuchZeile(b)
 	if gs := n.Gegebene(); len(gs) > 0 {
 		fmt.Fprintf(b, `<p class=weiter-in><a href="/tresor/umfeld#antworten">Deine Antworten (%d)</a><span class=k>Jede lässt sich dort zurücknehmen.</span></p>`, len(gs))
 	}
