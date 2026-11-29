@@ -85,4 +85,10 @@
 # kante_seite.go „Weiß ich nicht“ — kept, never asked again, „unbekannt“ on the person, set anew on the edge
 # page; telefonbuch.go every RELATED type in German, x-ex-partner read): apps/ at 28,637, the minimum;
 # owner 2026-11-29 (Archiv-Durchsicht: Sofort-Korrekturen), owner approved 2026-11-29 „Ja“.
-28638 apps
+# 28868: raised 2026-11-29 with the archive's overview and an easier opening (+230: ueberblick.go — „Seit dem
+# letzten Mal“ at the top of the open workplace, the new messages per source, the contacts kept that the phone
+# deleted, the backup kept for a new phone, the previous opening in the vault; freigaben.go — „Alles wie immer ·
+# ändern“, the boxes under /tresor/freigaben with Speichern, asked only at the first opening and for a new program;
+# homes.go — one row of counts for Homes; the passkey first on the closed page): apps/ at 28,867, the minimum;
+# owner 2026-11-29 (Archiv: Überblick und leichter öffnen) — the raise to be OK'd in the PR.
+28868 apps

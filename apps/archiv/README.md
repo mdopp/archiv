@@ -108,14 +108,18 @@ the features still run in this process).
   and writes a `Fach` (area and name) through the program's key. The net
   the Umfeld keeps in memory reaches the Datenpfleger only as a read of
   Beziehungen with the Datenpfleger's key (`Umfeld.NetzFuer`).
-- **Session.** Opening (password or passkey) starts a session with what
-  the person ticked in „Freigaben“ above the opening form: per program,
-  per area, read and write. A form without the boxes (Homes' button)
-  grants the last choice, which stays outside the vault in
-  `/data/freigaben.json` (which program may which area; no data of hers);
-  the first opening grants every program what it asks for. A form cannot
-  grant more than a program asks for. Other grants need a new session:
-  lock and open again. The session ends with „Abschließen“, the idle
+- **Session.** Opening (password or passkey) starts a session with the
+  person's kept choice: per program, per area, read and write. It stays
+  outside the vault in `/data/freigaben.json` (which program may which
+  area; no data of hers). The closed page says it in one line, „Alles wie
+  immer · ändern“ (owner 2026-11-29, decision 7); the boxes are asked
+  above the opening form only at the first opening (every program ticked
+  with what it asks for) and once when a program came that the kept
+  choice does not name. „ändern“ leads to `/tresor/freigaben`, where the
+  boxes are, open or closed: „Speichern“ keeps them for the next opening.
+  A form without the boxes (Homes' button) grants the kept choice. A form
+  cannot grant more than a program asks for. Other grants need a new
+  session: lock and open again. The session ends with „Abschließen“, the idle
   close, the container's stop, or 12 hours after the unlock (`SITZUNG`).
 - **Keys.** A program gets a key for its grant, at most 15 minutes long
   (`SCHLUESSEL`) and never past the session; its handle takes a new one
@@ -144,6 +148,24 @@ the features still run in this process).
   person's request is in the protocol inside the real gocryptfs vault and
   that no protocol name lies in the cipher folder.
 
+### „Seit dem letzten Mal“
+
+At the top of the open workplace (its first tab) one calm card says what
+the archive did since the person's previous opening (`ueberblick.go`,
+owner 2026-11-29): the new messages, with the sources (*1.240 neue
+Nachrichten — WhatsApp 900, Mail 300, Signal 40* → msgvault), the contacts
+the phone deleted that the archive kept (→ the Kontakte card), and the
+newest Signal and WhatsApp backup kept in `letzte/` for a new phone (→
+their cards, which say where to fetch it in the Homes app). An item that
+is 0 is left out; with nothing to say there is no card. The counts are the
+import counts outside the vault (`archiv-stand.json`, `summe` per source,
+counts only); when she opened last and the counts at that point lie in
+the vault (`ueberblick.json`, area Nachrichten, the program Importe's),
+rewritten as the session shows more, so the next opening counts from what
+this one showed. Closed, there is no card. Before the first opening that
+has a previous one, the card says only what it keeps (*Was dein Archiv
+für dich bewahrt*).
+
 ### Opening with a passkey
 
 A passkey can open the vault instead of the typed password (WebAuthn's PRF
@@ -156,7 +178,9 @@ the same secret and the box unwraps the password and opens the vault. The
 box does not verify WebAuthn signatures: it grants nothing by itself, only
 the secret unwraps, and the browser gives it only to this site after a
 fingerprint or PIN. The password stays the way in without the phone; a
-passkey can be removed on the open page. Needs a passkey store with PRF
+passkey can be removed on the open page. Once a passkey is there, „Mit
+Passkey öffnen“ is the closed page's first button and the password form
+the second („oder mit dem Archiv-Passwort“, no autofocus). Needs a passkey store with PRF
 (Google Password Manager and iCloud Keychain have it; others may not — the
 page says so).
 
@@ -1346,8 +1370,8 @@ suggestion until the person taps (owner 2026-11-11).
   untied before Übernehmen is a no. „Übernommen und abgelehnt“ lists
   them: Rückgängig sends the reverse line (the phone undoes it; one Homes
   found on the phone already, `schon`, is only forgotten), Vergessen
-  forgets. Homes' „Deine Aufgaben“ gets „Fürs Telefonbuch: N Vorschläge
-  im Archiv“ from „Aufgaben für Homes“: a number, no name.
+  forgets. Homes' „Deine Aufgaben“ counts them among the archive's
+  „Vorschläge“ from „Aufgaben für Homes“: a number, no name.
 - **Fürs Telefonbuch: names by the box's model** (`gruppennamen.go`,
   owner 2026-11-29: „nur Gruppennamen und Mitgliederzahl“): while the
   vault is open and the program is granted, its own run (every 5
@@ -1535,12 +1559,13 @@ program „Aufgaben für Homes“ with its own key and only the areas it reads
 (Beziehungen, Kontakte, Notizen, read only; the person grants it at the
 opening like every program, and a choice kept from before it existed
 offers it once): a key the archive waits for (Signal, WhatsApp, Immich →
-`/tresor/quellen`), *Im Archiv: N Fragen offen* (the workplace's
-questions and suggestions → `/tresor`) and *N Dinge zum Aufräumen im
-Archiv* (the Datenpfleger → `/tresor/pflege`), each with the next one's
-text („Als Nächstes: Wie steht … zu …?“, the first finding's title). That
-text names people and leaves the vault for Homes' store: the owner chose
-this on 2026-11-15 (ADR 0001 point 4); laib `docs/DATA.md` records it.
+`/tresor/quellen`), and one row that says exactly what waits, *Archiv: 3
+Fragen, 12 Vorschläge, 4 zum Aufräumen* (the workplace's questions; the
+suggestions of the net and of „Fürs Telefonbuch“; the Datenpfleger's
+findings; a part that is 0 left out → `/tresor`, Homes' button „Dein
+Archiv öffnen“). Counts only, never a name (owner 2026-11-29); until then
+the rows also carried the next question's text, which named people (ADR
+0001 point 4, chosen 2026-11-15; laib `docs/DATA.md` records that flow).
 Closed, the answer has no `aufgaben`, Homes keeps the ones it got last,
 and the archive keeps nothing of them outside the vault (the counts file
 `/data/aufgaben.json` of before is removed at start). Not in

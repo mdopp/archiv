@@ -217,7 +217,7 @@ func TestAufraeumenSeite(t *testing.T) {
 	if !strings.HasPrefix(ziel, pflegePfad) || !strings.Contains(seite, esc(saysPflegePasst)) || strings.Contains(seite, "0171 1111111") || !strings.Contains(seite, "1 von "+fmt.Sprint(len(alle)-1)) {
 		t.Fatalf("after Passt so (%s):\n%s", ziel, seite)
 	}
-	if a := homesHolen(t, wt); homesZeile(a, "aufraeumen").Titel != anzahl(len(alle)-1, "Ding", "Dinge")+" zum Aufräumen im Archiv" {
+	if a := homesHolen(t, wt); !strings.HasSuffix(homesZeile(a, "wartet").Titel, fmt.Sprintf("%d zum Aufräumen", len(alle)-1)) {
 		t.Fatalf("Homes' row: %+v, want %d", a.Aufgaben, len(alle)-1)
 	}
 	// a finding gone meanwhile: said, and the next one shown

@@ -9,36 +9,66 @@ import (
 )
 
 // What the person grants, and what the programs did with it (archiv ADR
-// 0001 §3): on the closed page, a folded block above the opening forms
-// with a box per program, area and right, ticked as last time; while
-// open, /tresor/freigaben shows this session's grants and its protocol.
+// 0001 §3). The closed page says one line, „Alles wie immer · ändern“
+// (owner 2026-11-29, decision 7): the opening grants her kept choice. It
+// asks with a box per program, area and right only at her first opening
+// and when a program came that her choice does not name yet, once.
+// /tresor/freigaben is where she changes the choice (for the next
+// opening), and, while open, this session's grants and its protocol.
 
 const freigabenPfad = "/tresor/freigaben"
 
 const (
-	saysFreigabenWozu    = "Beim Öffnen erlaubst du jedem Programm deines Archivs nur die Bereiche, die du hier ankreuzt, für diese eine Sitzung. Abschließen beendet alle Erlaubnisse sofort."
-	saysFreigabenAnders  = "Andere Freigaben gelten ab dem nächsten Öffnen: Schließ das Archiv ab und öffne es mit den neuen Haken."
-	saysNichtFreigegeben = "Das hast du diesem Programm in dieser Sitzung nicht erlaubt. Schließ das Archiv ab und öffne es wieder, mit dem Haken bei diesem Bereich."
+	saysFreigabenWozu    = "Beim Öffnen erlaubst du jedem Programm deines Archivs nur die Bereiche, die hier angekreuzt sind, für diese eine Sitzung. Abschließen beendet alle Erlaubnisse sofort."
+	saysFreigabenErst    = "Beim ersten Öffnen fragt dein Archiv einmal, welches Programm was darf. Danach öffnet es wie immer; ändern kannst du es unter Freigaben."
+	saysFreigabenNeu     = "Neu dabei: %s. Sieh einmal nach, ob es das darf; danach öffnet dein Archiv wieder wie immer."
+	saysFreigabenAnders  = "Was du hier änderst, gilt ab dem nächsten Öffnen: Speichere es, schließ das Archiv ab und öffne es wieder."
+	saysFreigabenFertig  = "Gespeichert. Das gilt ab dem nächsten Öffnen."
+	saysNichtFreigegeben = "Das hast du diesem Programm in dieser Sitzung nicht erlaubt. Erlaube es unter Freigaben, dann schließ das Archiv ab und öffne es wieder."
 )
 
-// freigabenWahl is the closed page's block: the boxes belong to the
-// password form (form=mit-passwort); the passkey's form takes them along.
-func (w *Web) freigabenWahl(b *strings.Builder) {
+// freigabenKurz is the kept choice in a few words.
+func (w *Web) freigabenKurz(erst bool) string {
 	f := w.Freigaben.Letzte()
-	alle := 0
+	alle, gewaehlt := 0, 0
 	for _, p := range programme {
 		alle += len(p.will)
 	}
-	gewaehlt := 0
 	for _, r := range f {
 		gewaehlt += len(r)
 	}
-	zeile := "Alle Programme dürfen, was sie brauchen"
-	if gewaehlt < alle {
-		zeile = "Wie beim letzten Mal, mit Einschränkungen"
+	switch {
+	case erst:
+		return "Alle Programme dürfen, was sie brauchen"
+	case gewaehlt < alle:
+		return "Wie immer, mit Einschränkungen"
 	}
-	fmt.Fprintf(b, `<details class=freigaben id=freigaben><summary>Freigaben: %s</summary><p class=k>%s</p>`, esc(zeile), esc(saysFreigabenWozu))
-	b.WriteString(`<input type=hidden name=freigaben value=1 form=mit-passwort>`)
+	return "Alles wie immer"
+}
+
+// freigabenWahl is the closed page's line, or once its boxes (fragt): they
+// belong to the password form (form=mit-passwort); the passkey's form
+// takes them along. Without them the opening grants the kept choice.
+func (w *Web) freigabenWahl() (html string, fragt bool) {
+	erst, neue := w.Freigaben.offen()
+	if !erst && len(neue) == 0 {
+		return fmt.Sprintf(`<p class=k id=freigaben>%s · <a href="%s">ändern</a></p>`, esc(w.freigabenKurz(false)), freigabenPfad), false
+	}
+	satz := saysFreigabenErst
+	if !erst {
+		satz = fmt.Sprintf(saysFreigabenNeu, strings.Join(neue, ", "))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, `<details class=freigaben id=freigaben open><summary>Freigaben: %s</summary><p class=k>%s %s</p>`, esc(w.freigabenKurz(erst)), esc(satz), esc(saysFreigabenWozu))
+	w.freigabenHaken(&b, "mit-passwort")
+	b.WriteString(`</details>`)
+	return b.String(), true
+}
+
+// freigabenHaken are the boxes, ticked as kept, for the form named form.
+func (w *Web) freigabenHaken(b *strings.Builder, form string) {
+	f := w.Freigaben.Letzte()
+	fmt.Fprintf(b, `<input type=hidden name=freigaben value=1 form=%s>`, form)
 	for _, p := range programme {
 		fmt.Fprintf(b, `<fieldset><legend><b>%s</b></legend><p class=k>%s</p>`, esc(p.name), esc(p.wozu))
 		for _, ber := range tresor.Bereiche {
@@ -58,13 +88,20 @@ func (w *Web) freigabenWahl(b *strings.Builder) {
 				if f[p.id][ber].Hat(rr.r) {
 					an = " checked"
 				}
-				fmt.Fprintf(b, ` <label class=haken><input type=checkbox form=mit-passwort name="f.%s.%s.%s" value=1%s> %s</label>`, esc(p.id), esc(string(ber)), rr.k, an, rr.wo)
+				fmt.Fprintf(b, ` <label class=haken><input type=checkbox form=%s name="f.%s.%s.%s" value=1%s> %s</label>`, form, esc(p.id), esc(string(ber)), rr.k, an, rr.wo)
 			}
 			b.WriteString(`</p>`)
 		}
 		b.WriteString(`</fieldset>`)
 	}
-	b.WriteString(`</details>`)
+}
+
+// freigabenMerken keeps a changed choice for the next opening.
+func (w *Web) freigabenMerken(rw http.ResponseWriter, r *http.Request) {
+	if r.PostFormValue("freigaben") != "" {
+		w.Freigaben.ausFormular(r)
+	}
+	http.Redirect(rw, r, freigabenPfad+"?m=freigaben", http.StatusSeeOther)
 }
 
 // freigabenZeile is the open workplace's quiet line to this session's grants.
@@ -74,13 +111,19 @@ func freigabenZeile(b *strings.Builder) {
 
 // freigabenSeite: this session's grants, and its protocol.
 func (w *Web) freigabenSeite(rw http.ResponseWriter, r *http.Request) {
+	var b strings.Builder
+	if r.URL.Query().Get("m") == "freigaben" {
+		meldungenText(&b, saysFreigabenFertig, "")
+	}
+	b.WriteString(`<section class=karte><h2>Was die Programme dürfen</h2><form method=post action="` + freigabenPfad + `" id=freigaben-wahl class=feld>`)
+	fmt.Fprintf(&b, `<p class=k>%s %s</p>`, esc(saysFreigabenWozu), esc(saysFreigabenAnders))
+	w.freigabenHaken(&b, "freigaben-wahl")
+	b.WriteString(knopf("Speichern", "Speichert …", "voll") + `</form></section>`)
 	s, ok := w.Tresor.Sitzung()
 	if !ok {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		seite(rw, http.StatusOK, "Freigaben", b.String(), "")
 		return
 	}
-	var b strings.Builder
-	b.WriteString(oben("Freigaben", `<a class=leise href="/tresor">Zurück</a>`))
 	fmt.Fprintf(&b, `<section class=karte><h2>Diese Sitzung</h2><p>Geöffnet um %s, endet spätestens um %s.</p><ul>`, esc(uhrzeit(s.Seit)), esc(uhrzeit(s.Bis)))
 	for _, p := range programme {
 		var teile []string
@@ -95,7 +138,7 @@ func (w *Web) freigabenSeite(rw http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(&b, `<li><b>%s</b>: %s</li>`, esc(p.name), esc(was))
 	}
-	fmt.Fprintf(&b, `</ul><p class=k>%s</p></section>`, esc(saysFreigabenAnders))
+	b.WriteString(`</ul></section>`)
 	u := w.Tresor.Zugriffe()
 	b.WriteString(`<section class=karte><h2>Protokoll</h2><p class=k>Jeder Zugriff eines Programms steht im Protokoll deines Tresors, auch die abgelehnten. Abgeschlossen kann es niemand lesen.</p>`)
 	if len(u.Zaehler) == 0 {

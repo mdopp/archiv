@@ -102,6 +102,7 @@ func TestEveryPostRouteAnswers(t *testing.T) {
 		"/tresor/umfeld/verbergen":     {"id": {"p-x"}, "art": {"aus"}},
 		"/tresor/pflege/passt":         {"id": {"gibtsnicht"}, "n": {"0"}},
 		"/tresor/telefonbuch":          {"tu": {"nehmen"}, "id": {"gruppe|x|y"}},
+		freigabenPfad:                  {"freigaben": {"1"}},
 	}
 	for _, zustand := range []string{"uneingerichtet", "offen", "verschlossen"} {
 		wt := neuesWeb(t)
@@ -588,6 +589,9 @@ func TestAPasskeyOpensTheVaultWithThePasswordItWasGiven(t *testing.T) {
 	if strings.Contains(body, `id=mit-passkey`) || !strings.Contains(body, "Künftig mit Passkey öffnen") {
 		t.Fatalf("closed, no passkey yet: %s", body)
 	}
+	if !strings.Contains(body, `autocomplete=current-password required autofocus>`) || !strings.Contains(body, `<button class=voll data-laeuft="Öffne das Archiv …">Archiv öffnen</button>`) {
+		t.Fatalf("without a passkey the password is the way in: %s", body)
+	}
 	pk.Set("passwort", geheim)
 	rec := wt.rufe("POST", "/tresor/oeffnen", anna, pk)
 	if !strings.Contains(rec.Body.String(), saysPasskeyNeu) {
@@ -603,8 +607,11 @@ func TestAPasskeyOpensTheVaultWithThePasswordItWasGiven(t *testing.T) {
 	wt.tt.bereit(t)
 	wt.rufe("POST", "/tresor/abschliessen", anna, url.Values{})
 	zu := wt.rufe("GET", "/tresor", anna, nil).Body.String()
-	if !strings.Contains(zu, "Mit Passkey öffnen") {
-		t.Fatal("the closed page offers no passkey")
+	// a passkey there: it is the first button, the password the second (owner 2026-11-29)
+	pkAn, pwAn := strings.Index(zu, `id=mit-passkey`), strings.Index(zu, `id=mit-passwort`)
+	if !strings.Contains(zu, `<button class=voll data-laeuft="Öffne das Archiv …">Mit Passkey öffnen</button>`) || pkAn < 0 || pkAn > pwAn ||
+		strings.Contains(zu, "autofocus") || !strings.Contains(zu, `<button data-laeuft="Öffne das Archiv …">Archiv öffnen</button>`) || !strings.Contains(zu, "oder mit dem Archiv-Passwort:") {
+		t.Fatalf("the closed page does not offer the passkey first:\n%s", zu)
 	}
 	if p := os.Getenv("SEITE_ZU"); p != "" {
 		os.WriteFile(p, []byte(zu), 0o644)

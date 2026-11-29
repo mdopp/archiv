@@ -7,9 +7,11 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -146,8 +148,10 @@ func TestTelefonbuchTab(t *testing.T) {
 		t.Errorf("no line under Fragen")
 	}
 	a := homesHolen(t, wt)
-	i := slices.IndexFunc(*a.Aufgaben, func(x homesAufgabe) bool { return x.ID == "telefonbuch" })
-	if i < 0 || (*a.Aufgaben)[i].Titel != "Fürs Telefonbuch: 5 Vorschläge im Archiv" || (*a.Aufgaben)[i].Link != "https://archiv.box.test/tresor?tab=telefonbuch" || (*a.Aufgaben)[i].Warum != "" {
+	// one row says what waits; the phone book's suggestions are counted in it, a number, no name
+	n := 0
+	fmt.Sscanf(regexp.MustCompile(`\d+ Vorschläge`).FindString(homesZeile(a, "wartet").Titel), "%d", &n)
+	if n < 5 || homesZeile(a, "wartet").Link != "https://archiv.box.test/tresor" {
 		t.Fatalf("the count task: %+v", a.Aufgaben)
 	}
 	if len(homes.genommen()) != 0 {

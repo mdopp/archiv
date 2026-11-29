@@ -125,6 +125,7 @@ type Web struct {
 	Personen    *Personenkarte // „Ist das dieselbe Person?“
 	Umfeld      *Umfeld        // who stands close to whom (nil: not set up)
 	pflege      pflegeZahl     // the Datenpfleger's count (pfleger.go)
+	ueberblick  Ueberblick     // „Seit dem letzten Mal“ (ueberblick.go)
 	Now         func() time.Time
 }
 
@@ -337,6 +338,7 @@ func (w *Web) seiten() *http.ServeMux {
 	mux.HandleFunc("GET /tresor/suche", w.suche)
 	mux.HandleFunc("GET /tresor/stand", w.stand)
 	mux.HandleFunc("GET "+freigabenPfad, w.freigabenSeite)
+	mux.HandleFunc("POST "+freigabenPfad, w.freigabenMerken)
 	mux.HandleFunc("GET /tresor/live", w.live)
 	mux.HandleFunc("POST /tresor/anlegen", w.anlegen)
 	mux.HandleFunc("POST /tresor/oeffnen", w.oeffnen)
@@ -626,16 +628,26 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 		b.WriteString(oben("Dein Archiv", ""))
 		meldungenText(&b, meldung, fehler)
 		b.WriteString(`<section class=karte><h2>Abgeschlossen</h2><div class=flaeche>`)
-		w.freigabenWahl(&b)
+		frei, fragt := w.freigabenWahl()
+		if fragt {
+			b.WriteString(frei)
+		}
+		// a passkey, once there is one, is the way in; the password the second (owner 2026-11-29)
+		fokus, klasse := " autofocus", "voll"
 		if len(w.Passkeys.Liste()) > 0 {
+			fokus, klasse = "", ""
 			b.WriteString(`<form method=post action="/tresor/oeffnen-passkey" id=mit-passkey hidden><input type=hidden name=id><input type=hidden name=prf>` + knopf("Mit Passkey öffnen", "Öffne das Archiv …", "voll") + `</form><p class=k id=oder-passwort hidden>oder mit dem Archiv-Passwort:</p>`)
 		}
 		fmt.Fprintf(&b, `<form method=post action="/tresor/oeffnen" class=feld id=mit-passwort>
 <input name=konto autocomplete=username value="%s" hidden>
-<label>Archiv-Passwort<input type=password name=passwort autocomplete=current-password required autofocus></label>
+<label>Archiv-Passwort<input type=password name=passwort autocomplete=current-password required%s></label>
 <label class=haken id=passkey-neu hidden><input type=checkbox name=pk_neu value=1> Künftig mit Passkey öffnen (dieses Gerät fragt nach Fingerabdruck oder PIN)</label>
 <input type=hidden name=pk_id><input type=hidden name=pk_salt><input type=hidden name=pk_prf>
-%s</form></div></section>`, esc("Archiv "+w.Person), knopf("Archiv öffnen", "Öffne das Archiv …", "voll"))
+%s</form>`, esc("Archiv "+w.Person), fokus, knopf("Archiv öffnen", "Öffne das Archiv …", klasse))
+		if !fragt {
+			b.WriteString(frei)
+		}
+		b.WriteString(`</div></section>`)
 		b.WriteString(`<div id=briefkasten data-live>` + w.briefkastenText() + `</div>`)
 		w.laeuftJetzt(&b)
 		w.quellenZeile(&b, false)
@@ -643,6 +655,9 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 	case Offen:
 		b.WriteString(oben("Dein Archiv", `<form method=post action="/tresor/abschliessen">`+knopf("Abschließen", "Schließe ab …", "leise")+`</form>`))
 		meldungenText(&b, meldung, fehler)
+		if r.URL.Query().Get("tab") == "" {
+			w.ueberblickKarte(&b) // what the archive did since last time, first (owner 2026-11-29)
+		}
 		b.WriteString(`<div id=suche data-live>`)
 		switch {
 		case st.Bereit:
@@ -837,6 +852,9 @@ func (w *Web) signalKarte(b *strings.Builder, offen bool, qa quelleAuf) {
 	}
 	quelleKopf(b, qa, "signal", "Signal", zeile)
 	w.imAchiv(b, "signal", "Nachricht", "Nachrichten")
+	if offen {
+		w.sicherungZeile(b, "signal")
+	}
 	if n := wartende(w.Eingang)["signal"].Wartend; n > 0 {
 		fmt.Fprintf(b, `<p>%s im Eingang, verschlüsselt für dein Archiv.</p>`, esc(anzahl(n, "Sicherung wartet", "Sicherungen warten")))
 	}
@@ -1011,6 +1029,9 @@ func (w *Web) whatsappKarte(b *strings.Builder, qa quelleAuf) {
 	}
 	quelleKopf(b, qa, "whatsapp", "WhatsApp", fehltZeile(w.letzteZeile("whatsapp", "neue Nachricht", "neue Nachrichten"), auf && !hat, "Schlüssel fehlt"))
 	w.imAchiv(b, "whatsapp", "neue Nachricht", "neue Nachrichten")
+	if auf {
+		w.sicherungZeile(b, "whatsapp")
+	}
 	if n := wartende(w.Eingang)["whatsapp"].Wartend; n > 0 {
 		fmt.Fprintf(b, `<p>%s im Eingang, verschlüsselt für dein Archiv.</p>`, esc(anzahl(n, "Sicherung liegt", "Sicherungen liegen")))
 	}
