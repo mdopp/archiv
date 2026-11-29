@@ -45,9 +45,12 @@ const (
 // The answers that are no kind; Fremd: the two do not know each other,
 // their tie leaves the net.
 const (
-	artKeine   = "keine"
-	artFremd   = "fremd"
-	artSpaeter = "spaeter"
+	artKeine = "keine"
+	artFremd = "fremd"
+	// artWeissNicht: „Weiß ich nicht“; never asked again, „unbekannt“ on the
+	// person, set anew on the edge page (owner 2026-11-29, „nie wieder fragen“)
+	artWeissNicht = "weissnicht"
+	artSpaeter    = "spaeter"
 	// artKennen: „Ja“ to „Kennen sich X und Y?“ (kennenFragen): a tie the
 	// person stated, no kind, never written to an address book
 	artKennen = "kennen"
@@ -64,7 +67,7 @@ var artWorte = map[string]string{"partner": "Partner/in", "expartner": "Ex-Partn
 	"geschwister": "Geschwister", "grosseltern": "Großeltern", "enkel": "Enkel/in", "onkel": "Onkel/Tante", "neffe": "Neffe/Nichte",
 	"cousin": "Cousin/e", "schwiegereltern": "Schwiegereltern", "schwiegerkind": "Schwiegerkind", "schwager": "Schwager/Schwägerin",
 	"freund": "Freund/in", "kollege": "Kollege/Kollegin", "nachbar": "Nachbar/in", "bekannt": "Bekannte/r", "verwandt": "Sonstige verwandt",
-	artKeine: "Keine Beziehung", artFremd: "Kennen sich nicht"}
+	artKeine: "Keine Beziehung", artFremd: "Kennen sich nicht", artWeissNicht: "unbekannt"}
 
 // familienArten are the kinds that make a tie between two others worth a
 // question: a family's. Freund/in, Kollege/Kollegin, Nachbar/in and
@@ -580,7 +583,7 @@ func familienArt(jahre float64, aelter bool, jetzt, gx, gy time.Time) string {
 
 // gueltig: art is an answer one may give.
 func gueltig(art string) bool {
-	return art == artKeine || art == artFremd || art == artSpaeter || art == artKennen || slices.Contains(arten, art)
+	return art == artKeine || art == artFremd || art == artWeissNicht || art == artSpaeter || art == artKennen || slices.Contains(arten, art)
 }
 
 // Beantworten keeps the person's answer about x and y: a kind (x is that

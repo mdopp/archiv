@@ -455,3 +455,32 @@ func TestKetteEinTipp(t *testing.T) {
 		t.Fatalf("the vault keeps: %s", b)
 	}
 }
+
+// „Weiß ich nicht“ (owner 2026-11-29, Archiv-Durchsicht): on the card,
+// kept as an answer, never asked again, nothing to Homes; the person
+// reads „unbekannt“ under the name, and the edge page sets it anew.
+func TestWeissIchNicht(t *testing.T) {
+	wt, ut, homes, _ := eintragenBox(t)
+	if page := wt.rufe("GET", "/tresor", anna, nil).Body.String(); !strings.Contains(page, "Kim Berg ist für dich …") ||
+		!strings.Contains(page, `name=art value=weissnicht class="chip"`) || !strings.Contains(page, ">weiß ich nicht</button>") {
+		t.Fatalf("no „weiß ich nicht“ on the card:\n%s", page)
+	}
+	_, page := wt.folgen(t, wt.rufe("POST", antwortPfad, anna, url.Values{"x": {"p-kim"}, "y": {"p-anna"}, "art": {"weissnicht"}, "zurueck": {"/tresor"}}))
+	if !strings.Contains(page, "✓ Du und Kim Berg: unbekannt · gemerkt") || len(homes.genommen()) != 0 {
+		t.Fatalf("after the tap: %d to Homes\n%s", len(homes.genommen()), page)
+	}
+	if slices.ContainsFunc(fragenVon(ut.u.Netz().Fragen()), func(s string) bool { return strings.HasPrefix(s, "Kim Berg>Anna Berg") }) {
+		t.Fatalf("asked again: %v", fragenVon(ut.u.Netz().Fragen()))
+	}
+	if page := wt.rufe("GET", "/tresor/umfeld?mitte=p-kim", anna, nil).Body.String(); !strings.Contains(page, "Für dich: unbekannt") {
+		t.Fatalf("the person's page:\n%s", page)
+	}
+	hier := kanteAdresse("p-kim", "p-anna")
+	if page := wt.rufe("GET", hier, anna, nil).Body.String(); !strings.Contains(page, `value=weissnicht class="chip gewaehlt" aria-pressed=true`) ||
+		!strings.Contains(page, "Jetzt: unbekannt, von dir angegeben.") {
+		t.Fatalf("the edge page:\n%s", page)
+	}
+	if _, page := wt.folgen(t, wt.rufe("POST", antwortPfad, anna, url.Values{"x": {"p-kim"}, "y": {"p-anna"}, "art": {"kind"}, "zurueck": {hier}})); !strings.Contains(page, "Jetzt: Kind, von dir angegeben.") || len(homes.genommen()) == 0 {
+		t.Fatalf("set anew: %d to Homes\n%s", len(homes.genommen()), page)
+	}
+}

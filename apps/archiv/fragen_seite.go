@@ -31,7 +31,7 @@ const (
 	saysNichtZurueck  = "Das ließ sich nicht rückgängig machen: Homes antwortet gerade nicht. Versuch es gleich noch einmal."
 	saysNichtEin      = "Homes hat es gerade nicht eingetragen. Versuch es gleich noch einmal."
 	antwortPfad       = "/tresor/umfeld/antwort"
-	saysGruppeModell  = "Vorschlag des Modells deiner Box: Es hat den Namen, die Mitglieder und ein paar Nachrichten der Gruppe gelesen."
+	saysGruppeModell  = "Vorschlag des Modells deiner Box: Es hat nur den Namen der Gruppe und die Zahl ihrer Mitglieder bekommen, keine Namen und keine Nachrichten."
 	saysGruppeBleibt  = "bleibt in deinem Archiv: hilft bei den Fragen zu ihren Mitgliedern, kommt in kein Adressbuch"
 	saysKennenBleibt  = "bleibt in deinem Archiv: Ja zeigt die beiden als verbunden, Nein fragt nie wieder; kommt in kein Adressbuch"
 )
@@ -110,7 +110,7 @@ func (w *Web) frageKarte(n *Netz, f Frage, rest int, mehr bool) string {
 	for _, a := range vorn {
 		b.WriteString(chip(a, kurzWort(a), map[bool]string{true: " vorschlag"}[a == f.Vorschlag]))
 	}
-	b.WriteString(chip(artFremd, fremdWort(f.Ich), "") + `<details class=mehr><summary>mehr …</summary><div class=chips>`)
+	b.WriteString(chip(artFremd, fremdWort(f.Ich), "") + chip(artWeissNicht, "weiß ich nicht", "") + `<details class=mehr><summary>mehr …</summary><div class=chips>`)
 	for _, a := range arten {
 		if !slices.Contains(vorn, a) {
 			b.WriteString(chip(a, kurzWort(a), ""))
@@ -217,6 +217,10 @@ func gegebenSatz(g Gegeben) string {
 		return fmt.Sprintf("Du und %s: keine Beziehung.", g.X.Name)
 	case g.Art == artKeine:
 		return fmt.Sprintf("%s und %s: keine Beziehung.", g.X.Name, g.Y.Name)
+	case g.Art == artWeissNicht && g.Ich:
+		return fmt.Sprintf("Du und %s: unbekannt.", g.X.Name)
+	case g.Art == artWeissNicht:
+		return fmt.Sprintf("%s und %s: unbekannt.", g.X.Name, g.Y.Name)
 	case g.Art == artFremd && g.Ich:
 		return fmt.Sprintf("Du kennst %s nicht.", g.X.Name)
 	case g.Art == artFremd:

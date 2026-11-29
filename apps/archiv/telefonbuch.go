@@ -424,12 +424,17 @@ func beziehungen(ks []buchKarte) (out []festBand) {
 	return out
 }
 
-// beziehungen in German, by the label's letters in lower case.
+// beziehungen in German, by the label's letters in lower case: every
+// RFC 6350 RELATED type, Android's and Apple's, and Homes' x-ex-partner
+// (a person never reads an English type; owner 2026-11-29).
 var beziehungsWoerter = map[string]string{
 	"spouse": "Ehepartner/in", "partner": "Partner/in", "child": "Kind", "son": "Sohn", "daughter": "Tochter",
 	"parent": "Elternteil", "mother": "Mutter", "father": "Vater", "sibling": "Geschwister", "brother": "Bruder",
 	"sister": "Schwester", "friend": "Freund/in", "relative": "Verwandt", "kin": "Verwandt", "colleague": "Kollege/Kollegin",
 	"coworker": "Kollege/Kollegin", "manager": "Vorgesetzte/r", "assistant": "Assistenz", "neighbor": "Nachbar/in",
+	"acquaintance": "Bekannte/r", "sweetheart": "Partner/in", "domesticpartner": "Partner/in", "xexpartner": "Ex-Partner/in",
+	"contact": "Kontakt", "met": "Kennengelernt", "date": "Date", "crush": "Schwarm", "muse": "Muse", "agent": "Vertretung",
+	"emergency": "Notfallkontakt", "me": "Ich", "referredby": "Kennengelernt über", "xreferredby": "Kennengelernt über",
 }
 
 // beziehungsWort is a relation's label as the family reads it: a known
