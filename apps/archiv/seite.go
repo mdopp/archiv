@@ -125,7 +125,6 @@ type Web struct {
 	Personen    *Personenkarte // „Ist das dieselbe Person?“
 	Umfeld      *Umfeld        // who stands close to whom (nil: not set up)
 	pflege      pflegeZahl     // the Datenpfleger's count (pfleger.go)
-	ueberblick  Ueberblick     // „Seit dem letzten Mal“ (ueberblick.go)
 	Now         func() time.Time
 }
 
@@ -655,9 +654,6 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 	case Offen:
 		b.WriteString(oben("Dein Archiv", `<form method=post action="/tresor/abschliessen">`+knopf("Abschließen", "Schließe ab …", "leise")+`</form>`))
 		meldungenText(&b, meldung, fehler)
-		if r.URL.Query().Get("tab") == "" {
-			w.ueberblickKarte(&b) // what the archive did since last time, first (owner 2026-11-29)
-		}
 		b.WriteString(`<div id=suche data-live>`)
 		switch {
 		case st.Bereit:
@@ -852,9 +848,6 @@ func (w *Web) signalKarte(b *strings.Builder, offen bool, qa quelleAuf) {
 	}
 	quelleKopf(b, qa, "signal", "Signal", zeile)
 	w.imAchiv(b, "signal", "Nachricht", "Nachrichten")
-	if offen {
-		w.sicherungZeile(b, "signal")
-	}
 	if n := wartende(w.Eingang)["signal"].Wartend; n > 0 {
 		fmt.Fprintf(b, `<p>%s im Eingang, verschlüsselt für dein Archiv.</p>`, esc(anzahl(n, "Sicherung wartet", "Sicherungen warten")))
 	}
@@ -1029,9 +1022,6 @@ func (w *Web) whatsappKarte(b *strings.Builder, qa quelleAuf) {
 	}
 	quelleKopf(b, qa, "whatsapp", "WhatsApp", fehltZeile(w.letzteZeile("whatsapp", "neue Nachricht", "neue Nachrichten"), auf && !hat, "Schlüssel fehlt"))
 	w.imAchiv(b, "whatsapp", "neue Nachricht", "neue Nachrichten")
-	if auf {
-		w.sicherungZeile(b, "whatsapp")
-	}
 	if n := wartende(w.Eingang)["whatsapp"].Wartend; n > 0 {
 		fmt.Fprintf(b, `<p>%s im Eingang, verschlüsselt für dein Archiv.</p>`, esc(anzahl(n, "Sicherung liegt", "Sicherungen liegen")))
 	}

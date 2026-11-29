@@ -70,7 +70,6 @@ var eintraege = []eintrag{
 	{"signal-passphrase", Nachrichten, false},
 	{"whatsapp-stand", Nachrichten, false},
 	{"mail-aufraeumen.json", Nachrichten, false},
-	{"ueberblick.json", Nachrichten, false},             // when the person opened last, and the import counts then (ueberblick.go)
 	{"nachrichten/ereignisse.json", Nachrichten, false}, // who added whom, who sent which card (Fürs Telefonbuch)
 	{"kalender", Kontakte, true},
 	{"kontakte", Kontakte, true},

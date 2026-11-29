@@ -148,24 +148,6 @@ the features still run in this process).
   person's request is in the protocol inside the real gocryptfs vault and
   that no protocol name lies in the cipher folder.
 
-### „Seit dem letzten Mal“
-
-At the top of the open workplace (its first tab) one calm card says what
-the archive did since the person's previous opening (`ueberblick.go`,
-owner 2026-11-29): the new messages, with the sources (*1.240 neue
-Nachrichten — WhatsApp 900, Mail 300, Signal 40* → msgvault), the contacts
-the phone deleted that the archive kept (→ the Kontakte card), and the
-newest Signal and WhatsApp backup kept in `letzte/` for a new phone (→
-their cards, which say where to fetch it in the Homes app). An item that
-is 0 is left out; with nothing to say there is no card. The counts are the
-import counts outside the vault (`archiv-stand.json`, `summe` per source,
-counts only); when she opened last and the counts at that point lie in
-the vault (`ueberblick.json`, area Nachrichten, the program Importe's),
-rewritten as the session shows more, so the next opening counts from what
-this one showed. Closed, there is no card. Before the first opening that
-has a previous one, the card says only what it keeps (*Was dein Archiv
-für dich bewahrt*).
-
 ### Opening with a passkey
 
 A passkey can open the vault instead of the typed password (WebAuthn's PRF

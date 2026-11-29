@@ -38,7 +38,7 @@ type programm struct {
 }
 
 var programme = []programm{
-	{progImporte, "Importe", "liest deine Sicherungen, Mails, Kontakte und Kalender ins Archiv ein, räumt alte Mails beim Anbieter auf und sagt dir beim Öffnen, was seit dem letzten Mal dazukam",
+	{progImporte, "Importe", "liest deine Sicherungen, Mails, Kontakte und Kalender ins Archiv ein und räumt alte Mails beim Anbieter auf",
 		tresor.Rechte{tresor.Nachrichten: ls, tresor.Kontakte: ls}},
 	{progNachrichten, "Nachrichten", "zeigt und durchsucht deine Nachrichten und fragt, ob zwei dieselbe Person sind",
 		tresor.Rechte{tresor.Nachrichten: ls, tresor.Kontakte: l}},

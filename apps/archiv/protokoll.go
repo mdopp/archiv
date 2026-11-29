@@ -33,7 +33,7 @@ type Eingelesen struct {
 	Datei  string    `json:"datei"` // the packet, or the backup
 	Zahlen Zahlen    `json:"zahlen"`
 	Anzahl int       `json:"anzahl"`          // packets or backups imported since the vault was made
-	Summe  int       `json:"summe,omitempty"` // their messages (Zahlen.Nachrichten) since this was counted (ueberblick.go)
+	Summe  int       `json:"summe,omitempty"` // their messages (Zahlen.Nachrichten) since this was counted (Homes' report, homes.go)
 }
 
 // Gepackt is the last backup of a source that became a packet.
