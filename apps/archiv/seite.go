@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -180,6 +181,10 @@ func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		w.homesVertrag(rw, r)
 		return
 	}
+	if r.URL.Path == homesV2Pfad || strings.HasPrefix(r.URL.Path, homesV2Pfad+"/") { // contract 2 (homes_v2.go)
+		w.homesV2(rw, r)
+		return
+	}
 	switch w.sitzung(r) {
 	case person:
 		if r.Method == http.MethodPost && !gleicheHerkunft(r) {
@@ -320,10 +325,7 @@ func (w *Web) agent(rw http.ResponseWriter, r *http.Request) {
 }
 
 func jsonFehler(rw http.ResponseWriter, code int, satz string) {
-	rw.Header().Set("Content-Type", "application/json; charset=utf-8")
-	rw.Header().Set("Cache-Control", "no-store")
-	rw.WriteHeader(code)
-	json.NewEncoder(rw).Encode(map[string]string{"fehler": satz})
+	homesJSON(rw, code, map[string]string{"fehler": satz})
 }
 
 func (w *Web) seiten() *http.ServeMux {
@@ -469,7 +471,7 @@ func (w *Web) oeffnen(rw http.ResponseWriter, r *http.Request) {
 		// the password opened a closed vault: it is the right one to keep for the passkey
 		w.antwort(rw, r, http.StatusOK, w.passkeyNachOeffnen(r, pw), "")
 	case err == nil:
-		http.Redirect(rw, r, "/tresor?m=offen", http.StatusSeeOther)
+		http.Redirect(rw, r, cmp.Or(w.zurueckNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
 	case errors.Is(err, ErrFalschesPasswort):
 		time.Sleep(time.Second) // a guess costs time, on top of scrypt
 		w.antwort(rw, r, http.StatusForbidden, "", saysPasswortFalsch)
@@ -628,6 +630,10 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 		meldungenText(&b, meldung, fehler)
 		b.WriteString(`<section class=karte><h2>Abgeschlossen</h2><div class=flaeche>`)
 		frei, fragt := w.freigabenWahl()
+		zurueck := ""
+		if z := w.zurueckNach(r.URL.Query().Get("zurueck")); z != "" { // Homes' „Archiv öffnen“ (homes ADR 0005 §8)
+			zurueck = `<input type=hidden name=zurueck value="` + esc(z) + `">`
+		}
 		if fragt {
 			b.WriteString(frei)
 		}
@@ -635,14 +641,14 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 		fokus, klasse := " autofocus", "voll"
 		if len(w.Passkeys.Liste()) > 0 {
 			fokus, klasse = "", ""
-			b.WriteString(`<form method=post action="/tresor/oeffnen-passkey" id=mit-passkey hidden><input type=hidden name=id><input type=hidden name=prf>` + knopf("Mit Passkey öffnen", "Öffne das Archiv …", "voll") + `</form><p class=k id=oder-passwort hidden>oder mit dem Archiv-Passwort:</p>`)
+			b.WriteString(`<form method=post action="/tresor/oeffnen-passkey" id=mit-passkey hidden><input type=hidden name=id><input type=hidden name=prf>` + zurueck + knopf("Mit Passkey öffnen", "Öffne das Archiv …", "voll") + `</form><p class=k id=oder-passwort hidden>oder mit dem Archiv-Passwort:</p>`)
 		}
 		fmt.Fprintf(&b, `<form method=post action="/tresor/oeffnen" class=feld id=mit-passwort>
 <input name=konto autocomplete=username value="%s" hidden>
 <label>Archiv-Passwort<input type=password name=passwort autocomplete=current-password required%s></label>
 <label class=haken id=passkey-neu hidden><input type=checkbox name=pk_neu value=1> Künftig mit Passkey öffnen (dieses Gerät fragt nach Fingerabdruck oder PIN)</label>
 <input type=hidden name=pk_id><input type=hidden name=pk_salt><input type=hidden name=pk_prf>
-%s</form>`, esc("Archiv "+w.Person), fokus, knopf("Archiv öffnen", "Öffne das Archiv …", klasse))
+%s%s</form>`, esc("Archiv "+w.Person), fokus, zurueck, knopf("Archiv öffnen", "Öffne das Archiv …", klasse))
 		if !fragt {
 			b.WriteString(frei)
 		}
@@ -654,6 +660,9 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 	case Offen:
 		b.WriteString(oben("Dein Archiv", `<form method=post action="/tresor/abschliessen">`+knopf("Abschließen", "Schließe ab …", "leise")+`</form>`))
 		meldungenText(&b, meldung, fehler)
+		if z := w.zurueckNach(r.URL.Query().Get("zurueck")); z != "" {
+			fmt.Fprintf(&b, `<p><a class=voll href="%s">Zurück zu Homes</a></p>`, esc(z))
+		}
 		b.WriteString(`<div id=suche data-live>`)
 		switch {
 		case st.Bereit:

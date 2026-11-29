@@ -1553,6 +1553,39 @@ and the archive keeps nothing of them outside the vault (the counts file
 `/data/aufgaben.json` of before is removed at start). Not in
 `laib-status.json` (the admin's).
 
+### Contract 2: what the archive publishes, and what Homes shows live
+
+homes ADR 0005 („Das Archiv veröffentlicht, Homes übernimmt“), laib
+`docs/DATA.md` flows 34 and 35 (`homes_v2.go`). Homes asks `GET
+/homes/v2?person=<p>` first (falling back to `/homes/v1`): contract 1's
+fields plus a **report** (`bericht`) of counts, dates and fixed texts,
+each row dated, never a name — the messages kept per source (the
+cumulative `summe` in `archiv-stand.json`), the date of the newest backup
+kept for a new phone (`letzte/`'s file dates), the packets waiting in the
+Briefkasten; while open also the contacts kept that the phone deleted and
+the number of suggestions — with `offen` and `offen_bis` (the session's
+end). `zeichen` is the HMAC over `archiv-bericht-1.` and the report's bytes
+as sent, so Homes keeps it with its proof.
+
+**Live, never kept:** while the vault is open and the program „Vorschläge
+in Homes zeigen“ is granted (deselectable like every program), `GET
+/homes/v2/vorschlaege?person=<p>&art=beziehung|karte|telefonbuch|naehe&nach=<n>`
+gives at most 50 rows: suggested relations, birthdays, home towns and
+employers, the phone-book suggestions, and „Steht nahe“ / „Lange nichts
+gehört“ (a step and a coarse „seit Jahren“, never a count). A row names
+its people by name and card UIDs, its reason only as a source class
+(`nachrichten`, `gruppe`, `karte`, `mail`) and links the archive's
+evidence page; its id is an HMAC, opaque. Closed or not granted: `423
+{"zu": true}`. Homes posts her decisions back, signed (`POST
+/homes/v2/entscheiden`, `archiv-entscheid-1.`, two minutes, a nonce once):
+„Weiß ich nicht“ and „Später“ are kept on the pair, a couple's nein, a
+birthday's or a town's yes or no, a phone-book line taken or refused; a yes
+on a relation needs no record (Homes wrote it into the book).
+
+**Back to Homes:** Homes' „Archiv öffnen“ links `/tresor?zurueck=<its
+page>`. The opening forms carry it and, once open, send her back there —
+only to an https address on `www.` of the archive's own domain.
+
 
 ### When something fails
 
