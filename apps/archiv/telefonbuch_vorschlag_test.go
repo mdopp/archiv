@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -91,7 +92,7 @@ func telefonbuchNetz() (netzTabelle, []buchKarte) {
 				Wer: []string{"privat/ich", "privat/t2", "privat/l", "privat/p", "haushalt/h1", "privat/o", "privat/v"}},
 			{ID: "2", Art: gespraechChat, Titel: "Fußball E2 '19", Groesse: 5, Erste: t0.AddDate(-1, 0, 0), Zuletzt: t0,
 				Wer: []string{"privat/ich", "privat/t1", "privat/l"}},
-			{ID: "3", Art: gespraechChat, Titel: "Nur ich", Groesse: 4, Wer: []string{"privat/ich", "privat/l"}},
+			{ID: "3", Art: gespraechChat, Titel: "Nur ich", Groesse: 4, Wer: []string{"privat/ich"}},
 			{ID: "4", Art: gespraechMail, Groesse: 3, Wer: []string{"privat/ich", "privat/t1", "privat/l"}},
 		},
 		Grosse: []netzGespraech{{ID: "5", Art: gespraechChat, Titel: "Klasse 3b", Groesse: 50, Wer: gross}},
@@ -121,7 +122,7 @@ func TestTelefonbuchVorschlaege(t *testing.T) {
 	n.verstorben = map[string]time.Time{"privat/o": time.Now()}
 	n.totMarken()
 	got := telefonbuchVorschlaege(ks, n.telefonbuchSicht())
-	if g := gruppenZeilen(got); !slices.Equal(g, []string{"Kita Sonnenschein(regel)=Lena Berg,Paul via Lena", "Fußball E2(regel)=Lena Berg,Thomas Müller", "Klasse 3b(regel)=Klaus Klasse,Kurt Klasse"}) {
+	if g := gruppenZeilen(got); !slices.Equal(g, []string{"Kita Sonnenschein(regel)=Lena Berg,Paul via Lena", "Fußball E2(regel)=Lena Berg,Thomas Müller", "Klasse 3b(regel)=Klaus Klasse,Kurt Klasse", "Nur ich(regel)="}) {
 		t.Fatalf("groups: %q", g)
 	}
 	if !got.Gruppen[0].Zuletzt.Equal(time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)) || !got.Gruppen[2].Zuletzt.IsZero() {
@@ -141,6 +142,9 @@ func TestTelefonbuchVorschlaege(t *testing.T) {
 	b, m := got.Zusatz[0].Zeilen[0], got.Zusatz[0].Zeilen[1]
 	if b.Zeile.Name != "Thomas Berg" || b.Zeile.Nachher != "Kita Sonnenschein" || m.Zeile.Nachher != "Fußball E2" || !strings.Contains(m.Weil, "seit eurer ersten Nachricht in „Fußball E2 '19“ (4.2020)") {
 		t.Fatalf("Zusatz: %+v %+v", b, m)
+	}
+	if got.Gruppen[3].Info != "4 Mitglieder · keiner davon in deinen Kontakten erkannt" || got.Gruppen[0].Info != "" {
+		t.Fatalf("the group only shown: %+v", got.Gruppen[3])
 	}
 	if got.Zahl() != 5 {
 		t.Fatalf("Zahl %d", got.Zahl())
@@ -164,5 +168,50 @@ func TestTelefonbuchVorschlaege(t *testing.T) {
 				t.Fatalf("a taken Zusatz again: %+v", z)
 			}
 		}
+	}
+}
+
+// No group is left out silently (owner 2026-11-29, „Abschluss 1995“): too
+// big, none or one of her contacts recognised, all of them in it already
+// — each is a row that says why, ticked only for a member to take, its
+// members in its details, found by the search; only a group with a member
+// to take counts.
+func TestTelefonbuchGruppenNichtWeg(t *testing.T) {
+	var ks []buchKarte
+	for _, k := range [][3]string{{"a", "Anna Alt", "CATEGORIES:Kegeln\r\n"}, {"b", "Bert Alt", "CATEGORIES:Kegeln\r\n"}, {"c", "Carl Neu", ""}} {
+		ks = append(ks, kartenLesen("privat/", karteMit(k[0], k[1], k[2]))...)
+	}
+	s := telefonbuchSicht{eigen: map[string]string{}, nie: map[string]bool{}, gruppen: []netzGespraech{
+		{ID: "1", Art: gespraechChat, Titel: "Stadtteil", Groesse: 412},
+		{ID: "2", Art: gespraechChat, Titel: "Abschluss 1995", Groesse: 143, OhneNummer: 140},
+		{ID: "3", Art: gespraechChat, Titel: "Chor", Groesse: 20},
+		{ID: "4", Art: gespraechChat, Titel: "Yoga", Groesse: 9, Wer: []string{"privat/c"}},
+		{ID: "5", Art: gespraechChat, Titel: "Kegeln", Groesse: 8, Wer: []string{"privat/a", "privat/b"}},
+	}}
+	got := telefonbuchVorschlaege(ks, s)
+	info := map[string]string{}
+	for _, g := range got.Gruppen {
+		info[g.Name] = g.Info
+	}
+	want := map[string]string{"Stadtteil": "zu groß (412 Mitglieder)", "Abschluss": "143 Mitglieder · keiner erkannt – WhatsApp zeigt die Nummern nicht",
+		"Chor": "20 Mitglieder · keiner davon in deinen Kontakten erkannt", "Yoga": "9 Mitglieder · 1 davon in deinen Kontakten erkannt",
+		"Kegeln": "8 Mitglieder · 2 davon in deinen Kontakten erkannt · alle schon in der Gruppe"}
+	if !maps.Equal(info, want) || got.Zahl() != 1 {
+		t.Fatalf("the groups: %q, Zahl %d", info, got.Zahl())
+	}
+	var b strings.Builder
+	telGruppenAbschnitt(&b, got.Gruppen, nil, "bert", time.Time{})
+	page := b.String()
+	for _, w := range []string{`value="kegeln" aria-label="Kegeln auswählen" disabled>`, `value="yoga" aria-label="Yoga auswählen">`, `<span class="chip treffer" data-wer="Bert Alt">Bert Alt</span>`,
+		`>Carl Neu</label>`, "alle schon in der Gruppe"} {
+		if !strings.Contains(page, esc(w)) && !strings.Contains(page, w) {
+			t.Fatalf("%q missing:\n%s", w, page)
+		}
+	}
+	if strings.Count(page, " hidden><input type=checkbox name=gruppe") != 4 { // the search for Bert shows Kegeln only
+		t.Fatalf("the search:\n%s", page)
+	}
+	if o := got.ohne(map[string]telEntscheid{got.Gruppen[0].Mitglieder[0].id(): {Was: "nein"}}); len(o.Gruppen) != 4 {
+		t.Fatalf("a group only shown went, or the one decided stayed: %+v", o.Gruppen)
 	}
 }

@@ -1283,9 +1283,13 @@ suggestion until the person taps (owner 2026-11-11).
   `gruppennamen.go`, owner 2026-11-29): for the person's own phone
   contacts only (never a household card, her own, a deceased's, a
   hidden one's or one deleted on the phone): a group, the cleaned title
-  of a group chat of 3 to 80 members (chats of 31 to 80 are read for
-  this only, never for the net) she shares with at least two of her own
-  contacts, for each member whose card lacks it, her own word for the
+  of a group chat of 3 to 250 members (chats of 31 to 250 are read for
+  this only, never for the net), for each of her own contacts in it
+  whose card lacks it; a group is never left out silently (owner
+  2026-11-29): one with none or one of her contacts recognised (lid
+  only: „WhatsApp zeigt die Nummern nicht“), over 250 (read by title and
+  size only: „zu groß“) or all of them in it already is a row that says
+  why, ticked only for a member to take; her own word for the
   group (the Gruppen tab) before the title; „Kennengelernt über“ for a
   card named „Paul via Lena“ with no Über yet when exactly one of her
   contacts is Lena; a Zusatz for two or more of one first name without

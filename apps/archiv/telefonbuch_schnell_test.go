@@ -49,7 +49,7 @@ func telReihe(t *testing.T, page, such string) string {
 func TestTelefonbuchAlt(t *testing.T) {
 	wt, _ := telBox(t, nil)
 	page := wt.rufe("GET", telefonbuchTabPfad, anna, nil).Body.String()
-	kita, alt, fussball, klasse := strings.Index(page, `data-such="kitasonnenschein`), strings.Index(page, `<details id=tb-alt><summary>Ältere Gruppen (2)</summary>`),
+	kita, alt, fussball, klasse := strings.Index(page, `data-such="kitasonnenschein`), strings.Index(page, `<details id=tb-alt><summary>Ältere Gruppen (3)</summary>`),
 		strings.Index(page, `data-such="fussballe2`), strings.Index(page, `data-such="klasse3b`)
 	if kita < 0 || alt < kita || fussball < alt || klasse < fussball {
 		t.Fatalf("the order: Kita %d, Ältere %d, Fußball %d, Klasse %d:\n%s", kita, alt, fussball, klasse, page)
@@ -60,7 +60,7 @@ func TestTelefonbuchAlt(t *testing.T) {
 	for _, such := range []string{"kitasonnenschein", "fussballe2", "klasse3b"} {
 		r := telReihe(t, page, such)
 		summary, details, _ := strings.Cut(r, "</summary>")
-		if !strings.Contains(r, "<details><summary>") || strings.Contains(summary, "chip") || strings.Count(details, "class=\"chip\"") != 2 {
+		if !strings.Contains(r, "<details><summary>") || strings.Contains(summary, "chip") || strings.Count(details, `<label class="chip"`) != 2 {
 			t.Fatalf("the members not only in the details: %s", r)
 		}
 	}
