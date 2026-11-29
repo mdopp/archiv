@@ -1298,17 +1298,31 @@ suggestion until the person taps (owner 2026-11-11).
   round logs only how many there are.
 - **Fürs Telefonbuch: the tab** (`telefonbuch_seite.go`, owner
   2026-11-29): the workplace's fifth tab „Telefonbuch“ shows the
-  suggestions in three folded sections — Gruppen („Kita Sonnenschein · 7
-  deiner Kontakte“, the raw title and where the name comes from quiet
-  under it, the members as ticked chips; „Alle Gruppen übernehmen (N)“ on
-  top), Kennengelernt über, Zusatz („Zwei Thomas:“, each Zusatz editable,
-  40 characters) — and under Fragen one line „N Vorschläge fürs
-  Telefonbuch ›“. Its own program „Fürs Telefonbuch“ (Kontakte and
-  Nachrichten read, Beziehungen read and write), offered once to a choice
+  suggestions in three folded sections — Gruppen (each a row with a tick:
+  „Kita Sonnenschein“, „7 deiner Kontakte · zuletzt aktiv: März 2024“;
+  the raw title, where the name comes from and the members as ticked
+  chips only in the row's details; the last active first, by the chats'
+  last message, those without one in 24 months or with none known
+  folded at the end under „Ältere Gruppen (N)“), Kennengelernt über,
+  Zusatz („Zwei Thomas:“, each Zusatz editable, 40 characters), each
+  line with a tick — and under Fragen one line „N Vorschläge fürs
+  Telefonbuch ›“. One search on top filters as she types (in the
+  browser, no request) by group name, title and member name; a member
+  found names the group's row „mit <Name>“, marked, and opens „Ältere
+  Gruppen“ when one is there; without script it is a GET `?q=` that
+  renders the same filter. Owner 2026-11-29 after using it: a tick costs
+  nothing (it was a post per tap and the whole tab rendered again, about
+  a second): the page counts the ticks itself („12 ausgewählt“) on a bar
+  at the bottom, „Alle Gruppen auswählen“ / „Keine“ take the groups the
+  search shows, and the bar's Übernehmen (or Nein) sends them all in one
+  request; the answer (JSON for the script) marks each row in place —
+  übernommen, abgelehnt, or Homes' stand in German — says the result on
+  the bar („12 übernommen · …“), and puts Rückgängig on the row. Without
+  script the bar is a plain form and a toast with Rückgängig follows.
+  Its own program „Fürs Telefonbuch“ (Kontakte and Nachrichten read, Beziehungen read and write), offered once to a choice
   kept before it; not granted, the tab says so and nothing is read or
-  sent. Each button is a form post; „Überträgt …“ on the button, then a
-  toast with Rückgängig. Only her tap sends: one packet per tap (packets
-  of 200 for „Alle Gruppen“, each a new nonce, a vault locked between two
+  sent. Only her tap sends: one packet per Übernehmen (packets of 200
+  when there are more, each a new nonce, a vault locked between two
   stops after the one sent) to Homes' own port, `POST
   <ARCHIV_HOMES_INTERN>/intern/telefonbuch`, form `d`, `s`: `d` =
   base64url(JSON `{"person", "am", "nonce", "zeilen": [{"uid", "name",

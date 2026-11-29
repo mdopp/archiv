@@ -68,4 +68,11 @@
 # them in the work folder, nachrichten/ereignisse.json, „Kennengelernt über“ from them; the tools'
 # dispatch in main as one table): apps/ at 28,305, the minimum; owner 2026-11-29 (Fürs Telefonbuch,
 # decision 2), approved „Passt alles“ (+~1,500 for the feature; +1,366 in all four PRs).
-28306 apps
+# 28560: raised 2026-11-29 with „Fürs Telefonbuch“, the owner's field feedback (+254: telefonbuch_seite.go —
+# one search over group and member names, in the browser and as ?q= without script; groups by their
+# last message, „zuletzt aktiv“, „Ältere Gruppen“ folded; members only in a group's details; one form
+# whose ticks the page counts, one bar that sends them in one request and marks each row from a JSON
+# answer, Rückgängig on the row; the tab's script and look; telefonbuch_vorschlag.go the last message):
+# apps/ at 28,559, the minimum; owner 2026-11-29 (Telefonbuch: suchen, alt, schnell wählen), owner approved
+# 2026-11-29 „Ja zur Obergrenze“.
+28560 apps

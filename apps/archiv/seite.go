@@ -1071,7 +1071,7 @@ func seite(rw http.ResponseWriter, code int, titel, body, extra string) {
 		kopf = `<header class=oben><a class=zurueck href="/tresor">‹ Dein Archiv</a></header><h1>` + esc(titel) + `</h1>`
 	}
 	fmt.Fprintf(rw, `<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=color-scheme content="dark light"><title>%s</title><style>%s</style>%s</head><body><main>%s%s%s</main></body></html>`,
-		esc(titel), css+bauCSS, skript+bauSkript, kopf, body, extra)
+		esc(titel), css+bauCSS+telCSS, skript+bauSkript+telSkript, kopf, body, extra)
 }
 
 // skript: a pressed button says at once what runs (data-laeuft). A form
