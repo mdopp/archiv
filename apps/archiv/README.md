@@ -1582,6 +1582,16 @@ evidence page; its id is an HMAC, opaque. Closed or not granted: `423
 birthday's or a town's yes or no, a phone-book line taken or refused; a yes
 on a relation needs no record (Homes wrote it into the book).
 
+**The move** (decision 5, `umzug.go`): on Fragen, while open, „Antworten
+nach Homes übernehmen“ sends her stated relations, the persons without a
+card (made by hand, or only on photos, as `hand: <node id>`) and her
+„verstorben“ marks once to Homes' `/intern/uebernahme` with `ziel:
+"familie"` and `personen`; Homes writes them into her book „Familie“, each
+part once, so „Noch einmal senden“ is harmless. The vault keeps when
+(`umfeld/umzug.json`); a month later the next round while open deletes the
+stated relations, `angelegt.json` and `verstorben.json` here („Weiß ich
+nicht“ and „Später“ stay).
+
 **Back to Homes:** Homes' „Archiv öffnen“ links `/tresor?zurueck=<its
 page>`. The opening forms carry it and, once open, send her back there —
 only to an https address on `www.` of the archive's own domain.

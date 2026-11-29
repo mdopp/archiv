@@ -66,6 +66,7 @@ const (
 )
 
 var meldungen = map[string]string{
+	"umzug":         "Übernommen. Deine Antworten stehen jetzt in Homes, in deinem Adressbuch „Familie“.",
 	"angelegt":      "Dein Tresor ist angelegt und offen. Hinterlege jetzt unten deine Signal-Passphrase und deine Nummer.",
 	"offen":         "Das Archiv ist offen.",
 	"zu":            "Das Archiv ist abgeschlossen.",
@@ -372,6 +373,7 @@ func (w *Web) seiten() *http.ServeMux {
 	mux.HandleFunc("GET "+pflegePfad, w.pflegeGet)
 	mux.HandleFunc("POST "+pflegePfad+"/passt", w.pflegePasst)
 	mux.HandleFunc("POST "+telefonbuchPfad, w.telefonbuchPost)
+	mux.HandleFunc("POST "+umzugPfad, w.umzugPost) // „Antworten nach Homes übernehmen“ (umzug.go)
 	mux.HandleFunc("GET /tresor/kante/bild", w.kanteBild)
 	return mux
 }

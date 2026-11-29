@@ -58,6 +58,7 @@ type uebernahmeEnde struct {
 	Name     string `json:"name"`
 	Haushalt string `json:"haushalt,omitempty"`
 	Handy    string `json:"handy,omitempty"`
+	Hand     string `json:"hand,omitempty"` // the move: a node without a card (umzug.go)
 }
 
 // uebernahmeZeile is one relation: X is Art of Y.
@@ -68,11 +69,13 @@ type uebernahmeZeile struct {
 }
 
 type uebernahmePaket struct {
-	Person string            `json:"person"`
-	Am     time.Time         `json:"am"`
-	Nonce  string            `json:"nonce"`
-	Weg    bool              `json:"weg,omitempty"`
-	Zeilen []uebernahmeZeile `json:"zeilen"`
+	Person   string            `json:"person"`
+	Am       time.Time         `json:"am"`
+	Nonce    string            `json:"nonce"`
+	Weg      bool              `json:"weg,omitempty"`
+	Zeilen   []uebernahmeZeile `json:"zeilen"`
+	Ziel     string            `json:"ziel,omitempty"`     // the move: "familie" (umzug.go)
+	Personen []umzugPerson     `json:"personen,omitempty"` // the move's persons
 }
 
 // Uebernahme is an answer as Homes would write it; Wohin "" when it has
@@ -184,8 +187,11 @@ func (w *Web) homesPosten(ctx context.Context, pfad, d, s string) ([]byte, error
 	if !w.homesVerbunden() {
 		return nil, errKeinHomes
 	}
-	ctx, aus := context.WithTimeout(ctx, homesFrist)
-	defer aus()
+	if _, frist := ctx.Deadline(); !frist { // a caller's own deadline holds (the move: umzug.go)
+		var aus context.CancelFunc
+		ctx, aus = context.WithTimeout(ctx, homesFrist)
+		defer aus()
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.HomesIntern+pfad, strings.NewReader(url.Values{"d": {d}, "s": {s}}.Encode()))
 	if err != nil {
 		return nil, err

@@ -94,4 +94,8 @@
 # and dates, the live suggestions incl. Steht nahe / Lange nichts gehört only while open and granted, the signed
 # decisions back from Homes; the program „Vorschläge in Homes zeigen“; the opening's way back to Homes): apps/ at
 # 29,142, the minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
-29143 apps
+# 29293: raised 2026-11-29 with the one-time move (+149: umzug.go — „Antworten nach Homes übernehmen“, one tap
+# while open sends her stated relations, the persons without a card and her „verstorben“ marks to her book
+# „Familie“ in Homes, the card on Fragen, the deletion a month later; homesPosten keeps a caller's deadline): apps/
+# at 29,292, the minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
+29293 apps
