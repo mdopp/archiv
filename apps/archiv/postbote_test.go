@@ -30,6 +30,9 @@ type fakeSignalImport struct {
 }
 
 func (f *fakeSignalImport) Run(ctx context.Context, b Befehl) (Ausgabe, error) {
+	if b.Pfad == "sqlite3" { // the events beside the import (ereignisse_test.go)
+		return Ausgabe{}, nil
+	}
 	f.mu.Lock()
 	f.befehle = append(f.befehle, b)
 	f.mu.Unlock()

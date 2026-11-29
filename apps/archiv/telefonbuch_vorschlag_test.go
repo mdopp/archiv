@@ -148,7 +148,7 @@ func TestTelefonbuchVorschlaege(t *testing.T) {
 
 	// a Lena more: „via Lena“ names nobody for sure
 	ks2 := append(slices.Clone(ks), kartenLesen("privat/", karteMit("l2", "Lena Wolf", "N:Wolf;Lena;;;\r\n"))...)
-	if u := ueberVorschlaege(ks2); len(u) != 0 {
+	if u := ueberVorschlaege(ks2, nil); len(u) != 0 {
 		t.Fatalf("two Lenas: %+v", u)
 	}
 	// a Thomas who has a Zusatz already keeps it; one with the same group gets none

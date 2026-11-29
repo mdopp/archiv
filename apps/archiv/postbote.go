@@ -336,6 +336,7 @@ func (p *Postbote) whatsappZustellen(ctx context.Context, innen Innen, d Datei, 
 	if err != nil {
 		return fehler(fmt.Sprintf(saysUebernahme, d.Rel), err)
 	}
+	p.ereignisseLesen(ctx, innen, o.arbeit, db, "whatsapp", telefon)
 	var z Zahlen
 	if m := waImportiert.FindStringSubmatch(a.Text); m != nil {
 		z.WhatsApp, _ = strconv.Atoi(m[2])
@@ -485,6 +486,7 @@ func (p *Postbote) SignalZustellen(ctx context.Context, innen Innen, d Datei, pa
 	if m := waImportiert.FindStringSubmatch(a.Text); m != nil { // import-signal ends with the same summary as import-whatsapp
 		z.Signal, _ = strconv.Atoi(m[2])
 	}
+	p.ereignisseLesen(ctx, innen, o.arbeit, filepath.Join(dir, "database.sqlite"), "signal", telefon)
 	grosseBehalten(dir, o.gross)
 	if err := letzteBehalten(p.Letzte, "signal", d, filepath.Base(d.Rel)); err != nil {
 		return fehler(saysLetzteFehler, err)

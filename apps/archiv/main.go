@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -38,20 +39,15 @@ func sekunden(name string, def time.Duration) time.Duration {
 }
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "paket-aus-xml" {
-		os.Exit(werkzeug(os.Args[2:]))
-	}
-	if len(os.Args) > 1 && os.Args[1] == "paket-aus-mails" {
-		os.Exit(mailWerkzeug(os.Args[2:]))
-	}
-	if len(os.Args) > 1 && os.Args[1] == "umfeld-gespraeche" {
-		os.Exit(gespraecheWerkzeug(os.Args[2:], os.Stdin, os.Stdout))
-	}
-	if len(os.Args) > 1 && os.Args[1] == "umfeld-kante" {
-		os.Exit(kanteWerkzeug(os.Args[2:], os.Stdin, os.Stdout))
-	}
-	if len(os.Args) > 1 && os.Args[1] == "umfeld-hinweise" {
-		os.Exit(hinweiseWerkzeug(os.Args[2:], os.Stdin, os.Stdout))
+	if len(os.Args) > 1 { // the tools: one run, no supervisor
+		stdio := func(f func([]string, io.Reader, io.Writer) int) func([]string) int {
+			return func(a []string) int { return f(a, os.Stdin, os.Stdout) }
+		}
+		werkzeuge := map[string]func([]string) int{"paket-aus-xml": werkzeug, "paket-aus-mails": mailWerkzeug, "umfeld-gespraeche": stdio(gespraecheWerkzeug),
+			"umfeld-kante": stdio(kanteWerkzeug), "umfeld-hinweise": stdio(hinweiseWerkzeug), "ereignisse": ereignisWerkzeug}
+		if f, da := werkzeuge[os.Args[1]]; da {
+			os.Exit(f(os.Args[2:]))
+		}
 	}
 	person := os.Getenv("ARCHIV_PERSON")
 	if person == "" {

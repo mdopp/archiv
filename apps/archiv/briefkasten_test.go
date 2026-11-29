@@ -491,6 +491,9 @@ type fakeWA struct {
 }
 
 func (f *fakeWA) Run(ctx context.Context, b Befehl) (Ausgabe, error) {
+	if b.Pfad == "sqlite3" { // the events beside the import (ereignisse_test.go)
+		return Ausgabe{}, nil
+	}
 	f.befehle = append(f.befehle, b)
 	if f.vorher != nil {
 		f.vorher(b)

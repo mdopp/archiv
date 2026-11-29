@@ -48,6 +48,44 @@ cmp in.db out.db
 ' || fail "wadecrypt with the hex key did not give the database back"
 ende
 
+gruppe "Fürs Telefonbuch phase 2: sqlite3 reads who added whom and who sent which card, as the archive calls it"
+# the schema is the one the archive assumes (ereignisse.go, UNVERIFIED against a real msgstore):
+# a card from Lena in a chat of two, Lena adding Mia, a lid adding Mia (left out), a card she sent (left out)
+ereignisse=$(docker run -i --rm --entrypoint sh "$IMG" -s <<'SH'
+set -e
+cd /tmp
+sqlite3 wa.db <<'SQL'
+CREATE TABLE jid(_id INTEGER PRIMARY KEY, user TEXT, server TEXT, raw_string TEXT);
+CREATE TABLE chat(_id INTEGER PRIMARY KEY, jid_row_id INTEGER, subject TEXT);
+CREATE TABLE message(_id INTEGER PRIMARY KEY, chat_row_id INTEGER, from_me INTEGER, key_id TEXT, sender_jid_row_id INTEGER, timestamp INTEGER, message_type INTEGER, text_data TEXT);
+CREATE TABLE message_system(message_row_id INTEGER PRIMARY KEY, action_type INTEGER);
+CREATE TABLE message_system_chat_participant(message_row_id INTEGER, user_jid_row_id INTEGER);
+CREATE TABLE message_vcard(_id INTEGER PRIMARY KEY, message_row_id INTEGER, vcard TEXT);
+INSERT INTO jid VALUES (1, '491723333333', 's.whatsapp.net', ''), (2, '120363', 'g.us', ''), (3, '491555555555', 's.whatsapp.net', ''), (4, '99999', 'lid', '');
+INSERT INTO chat VALUES (1, 1, NULL), (2, 2, 'Kita');
+INSERT INTO message VALUES (1, 1, 0, 'K1', 0, 1617444000000, 4, NULL), (2, 2, 0, 'S1', 1, 1617530400000, 7, NULL), (3, 2, 0, 'S2', 4, 1617530400000, 7, NULL), (4, 1, 1, 'K2', 0, 1617444000000, 4, NULL);
+INSERT INTO message_system VALUES (2, 12), (3, 12);
+INSERT INTO message_system_chat_participant VALUES (2, 3), (3, 3);
+INSERT INTO message_vcard VALUES (1, 1, 'BEGIN:VCARD' || char(10) || 'TEL:+49 174 4444444' || char(10) || 'END:VCARD'), (2, 4, 'BEGIN:VCARD' || char(10) || 'TEL:+49 176 1' || char(10) || 'END:VCARD');
+SQL
+sqlite3 signal.sqlite <<'SQL'
+CREATE TABLE recipient(_id INTEGER PRIMARY KEY, e164 TEXT);
+CREATE TABLE message(_id INTEGER PRIMARY KEY, date_sent INTEGER, from_recipient_id INTEGER, shared_contacts TEXT);
+INSERT INTO recipient VALUES (1, '+491723333333');
+INSERT INTO message VALUES (1, 1617444000000, 1, '[{"phoneNumbers":[{"number":"+491744444444"}]}]'), (2, 1617444000001, 1, NULL);
+SQL
+echo "wa $(archiv ereignisse whatsapp /tmp/wa.db)"
+echo "signal $(archiv ereignisse signal /tmp/signal.sqlite)"
+if ls /tmp/ereignisse-* >/dev/null 2>&1; then echo "output left"; fi
+ls /tmp/wa.db-* >/dev/null 2>&1 && echo "journal left" || true
+SH
+)
+echo "$ereignisse"
+grep -qx "wa karte=1 dazu=1" <<<"$ereignisse" || fail "WhatsApp's card and add not read as the archive reads them: $ereignisse"
+grep -qx "signal karte=1 dazu=0" <<<"$ereignisse" || fail "Signal's shared contact not read: $ereignisse"
+if grep -q "left" <<<"$ereignisse"; then fail "sqlite3 left a file beside the database: $ereignisse"; fi
+ende
+
 gruppe "gocryptfs: init, mount, unmount, wrong password (exit 12)"
 docker run --rm "${FUSE[@]}" --entrypoint sh "$IMG" -c '
 set -e

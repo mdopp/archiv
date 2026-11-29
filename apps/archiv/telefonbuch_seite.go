@@ -150,7 +150,7 @@ func (w *Web) telefonbuchStand(innen Innen) (telefonVorschlaege, map[string]telE
 	}
 	innen.jsonLesen(fachTelefonbuch, &es)
 	s := n.telefonbuchSicht()
-	s.modell = gruppennamenLaden(innen, s.gruppen)
+	s.modell, s.ereignisse = gruppennamenLaden(innen, s.gruppen), ereignisseLaden(innen)
 	return telefonbuchVorschlaege(ks, s).ohne(es), es, true
 }
 

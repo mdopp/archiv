@@ -70,6 +70,7 @@ var eintraege = []eintrag{
 	{"signal-passphrase", Nachrichten, false},
 	{"whatsapp-stand", Nachrichten, false},
 	{"mail-aufraeumen.json", Nachrichten, false},
+	{"nachrichten/ereignisse.json", Nachrichten, false}, // who added whom, who sent which card (Fürs Telefonbuch)
 	{"kalender", Kontakte, true},
 	{"kontakte", Kontakte, true},
 	{"kontakte-relais", Kontakte, false},

@@ -36,11 +36,13 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /archiv .
 
 FROM docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
 # gocryptfs + fuse3 (fusermount3): the vault. python3: wa-crypt-tools, for WhatsApp later.
+# sqlite3: reads who added whom and the contact cards from a decrypted database, read only (ereignisse.go).
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       gocryptfs fuse3 ca-certificates tzdata \
       libstdc++6 libpcre2-8-0 \
       libssl3t64 libsqlite3-0 \
       python3 python3-venv \
+      sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/wa-crypt-tools \
     && /opt/wa-crypt-tools/bin/pip install --no-cache-dir wa-crypt-tools==0.1.0 \

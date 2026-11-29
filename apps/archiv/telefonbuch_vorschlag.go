@@ -84,7 +84,9 @@ type telefonbuchSicht struct {
 	gruppen []netzGespraech   // the titled group chats, the big ones too
 	eigen   map[string]string // conversation id → her own word for the group
 	modell  map[string]string // conversation id → the model's name for its title (gruppennamen.go)
-	nie     map[string]bool   // card keys never suggested: hers, a deceased's, a hidden one's
+	// ereignisse: who sent her which card, who added whom (ereignisse.go), the oldest first
+	ereignisse []kennEreignis
+	nie        map[string]bool // card keys never suggested: hers, a deceased's, a hidden one's
 }
 
 // telefonbuchSicht is the net's part for the suggestions.
@@ -139,7 +141,7 @@ func telefonbuchVorschlaege(ks []buchKarte, s telefonbuchSicht) telefonVorschlae
 		}
 	}
 	t := telefonVorschlaege{Gruppen: gruppenVorschlaege(eigene, s)}
-	t.Ueber = ueberVorschlaege(reihe)
+	t.Ueber = ueberVorschlaege(reihe, s.ereignisse)
 	t.Zusatz = zusatzVorschlaege(reihe, s, t.Ueber)
 	return t
 }
@@ -220,8 +222,9 @@ func eineVon(ks []buchKarte, wer, ohne string) (buchKarte, bool) {
 
 // ueberVorschlaege: a card named „Paul via Lena“ (namensmuster's „über“
 // words) with no Über yet is known through Lena, when Lena is exactly one
-// of her own contacts.
-func ueberVorschlaege(ks []buchKarte) (out []telVorschlag) {
+// of her own contacts; else, the first time Lena sent her Paul's card or
+// added Paul to a group (es), by their numbers.
+func ueberVorschlaege(ks []buchKarte, es []kennEreignis) (out []telVorschlag) {
 	for _, k := range ks {
 		m, ok := woerter.imMuster(k.name)
 		if k.ueber != "" || !ok || !m.Ueber || len(m.Ziele) != 1 {
@@ -232,8 +235,35 @@ func ueberVorschlaege(ks []buchKarte) (out []telVorschlag) {
 				Weil: "„" + k.name + "“ in deinem Telefonbuch"})
 		}
 	}
+	for _, e := range es {
+		von, ok := karteMitNummer(ks, e.Von)
+		for _, n := range e.Wen {
+			k, da := karteMitNummer(ks, n)
+			if !ok || !da || k.key == von.key || k.ueber != "" || slices.ContainsFunc(out, func(v telVorschlag) bool { return v.Zeile.UID == uidVon(k.key) }) {
+				continue
+			}
+			if z, eins := eineVon(ks, von.name, k.key); eins && z.key == von.key {
+				weil := von.name + " hat dir am " + e.Am.Format("2.1.2006") + " diesen Kontakt geschickt"
+				if e.Art == ereignisDazu {
+					weil = von.name + " hat " + k.name + " am " + e.Am.Format("2.1.2006") + " zur Gruppe „" + e.Gruppe + "“ hinzugefügt"
+				}
+				out = append(out, telVorschlag{Zeile: telefonZeile{UID: uidVon(k.key), Name: k.name, Art: telUeber, Nachher: von.name}, Weil: weil})
+			}
+		}
+	}
 	slices.SortFunc(out, func(a, b telVorschlag) int { return strings.Compare(a.Zeile.Name, b.Zeile.Name) })
 	return out
+}
+
+// karteMitNummer is the one card of ks with the number n (last nine
+// digits; cards of one name count as one); false when none or several.
+func karteMitNummer(ks []buchKarte, n string) (buchKarte, bool) {
+	keys := teilnehmerKarten(gespraechsTeilnehmer{Telefon: n}, ks)
+	i := slices.IndexFunc(ks, func(k buchKarte) bool { return len(keys) > 0 && k.key == keys[0] })
+	if i < 0 {
+		return buchKarte{}, false
+	}
+	return ks[i], true
 }
 
 // vornameVon is a card's first name: N's given name, else its name's first word.

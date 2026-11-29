@@ -63,4 +63,9 @@
 # gruppennamen.go — the request with titles and member counts only, the guard that lets the model
 # only take words away, umfeld/gruppennamen.json, the program's own run): apps/ at 28,061, the
 # minimum; owner 2026-11-29 (Fürs Telefonbuch), approved „Passt alles“ (+~1,500 for the feature).
-28062 apps
+# 28306: raised 2026-11-29 with „Fürs Telefonbuch“, phase 2: who added whom and shared contact cards
+# (+244: ereignisse.go — sqlite3 over the decrypted WhatsApp and Signal databases while an import has
+# them in the work folder, nachrichten/ereignisse.json, „Kennengelernt über“ from them; the tools'
+# dispatch in main as one table): apps/ at 28,305, the minimum; owner 2026-11-29 (Fürs Telefonbuch,
+# decision 2), approved „Passt alles“ (+~1,500 for the feature; +1,366 in all four PRs).
+28306 apps
