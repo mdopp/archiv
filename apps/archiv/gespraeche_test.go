@@ -153,7 +153,7 @@ func TestGespraecheZuordnen(t *testing.T) {
 		{ID: "2", Art: gespraechChat, Titel: "Zwei", Groesse: 2, Wer: viele(2, anna, ben)},                             // two: no group
 		{ID: "3", Art: gespraechChat, Titel: "Verein", Groesse: 30, Wer: viele(30, anna, ben)},                         // the most
 		{ID: "4", Art: gespraechChat, Titel: "Schule", Groesse: 31, Wer: viele(31, anna, ben)},                         // for the phone book only
-		{ID: "12", Art: gespraechChat, Titel: "Stadtteil", Groesse: 81, Wer: viele(81, anna, ben)},                     // too many even for it
+		{ID: "12", Art: gespraechChat, Titel: "Stadtteil", Groesse: 251, Wer: viele(251, anna, ben)},                   // too many to read: title and size
 		{ID: "5", Art: gespraechMail, Titel: "Re: Grillen", Groesse: 10, Nachrichten: 12, Wer: viele(10, anna, jue)},   // the most
 		{ID: "6", Art: gespraechMail, Titel: "Rundmail", Groesse: 11, Nachrichten: 1, Wer: viele(11, anna, jue)},       // too many
 		{ID: "7", Art: gespraechMail, Groesse: 2, Nachrichten: 3, Liste: true, Wer: []gespraechsTeilnehmer{anna, jue}}, // a list
@@ -161,19 +161,25 @@ func TestGespraecheZuordnen(t *testing.T) {
 		{ID: "9", Art: gespraechMail, Groesse: 3, Nachrichten: 2, Wer: []gespraechsTeilnehmer{anna, jue, teilnehmer("", "newsletter+de@shop.example")}},
 		{ID: "10", Art: gespraechMail, Groesse: 2, Nachrichten: 2, Wer: []gespraechsTeilnehmer{anna, fremd}}, // one matched: no pair
 		{ID: "11", Art: "kanal", Groesse: 5, Wer: viele(5, anna, ben)},
+		{ID: "13", Art: gespraechChat, Titel: "Kegeln", Groesse: 5, Wer: viele(5, anna)},                                                       // one matched: for the phone book
+		{ID: "14", Art: gespraechChat, Titel: "Abschluss 1995", Groesse: 3, Wer: slices.Repeat([]gespraechsTeilnehmer{teilnehmer("", "")}, 3)}, // lids only
+		{ID: "15", Art: gespraechChat, Groesse: 5, Wer: viele(5, anna)},                                                                        // untitled, one matched
 	}
 	got := gespraecheZuordnen(roh, ks)
 	var ids []string
 	for _, g := range got {
 		ids = append(ids, g.ID)
 	}
-	if !slices.Equal(ids, []string{"1", "3", "4", "5"}) {
+	if !slices.Equal(ids, []string{"1", "3", "4", "12", "5", "13", "14"}) {
 		t.Fatalf("kept %v", ids)
 	}
 	if got[1].fuersTelefon() || !got[2].fuersTelefon() || got[2].zaehlt() {
 		t.Fatalf("31 members count for the net: %+v", got[2])
 	}
-	got = slices.Delete(got, 2, 3)
+	if g := got[3]; !g.fuersTelefon() || len(g.Wer) != 0 || g.Groesse != 251 || got[5].ID != "13" || got[6].OhneNummer != 3 || len(got[6].Wer) != 0 {
+		t.Fatalf("the groups only the phone book reads: %+v", got[3:])
+	}
+	got = slices.Delete(got, 2, 4)
 	if g := got[0]; g.Titel != "Familie Berg" || g.Groesse != 3 || g.Nachrichten != 40 || !g.Zuletzt.Equal(zu) ||
 		!slices.Equal(g.Wer, []string{"haushalt/a", "privat/a", "haushalt/b"}) {
 		t.Fatalf("the family chat: %+v", g)
@@ -209,7 +215,7 @@ func TestGespraecheLesen(t *testing.T) {
 		t.Fatalf("%+v %v", gs, err)
 	}
 	sql := f.sql[0]
-	if !strings.HasPrefix(sql, "WITH ") || strings.Count(sql, ";") != 0 || !strings.Contains(sql, "BETWEEN 2 AND 80") || !strings.Contains(sql, "min(sent_at) AS erste") || !strings.Contains(sql, "count(DISTINCT sender_id) AS sender") || !strings.Contains(sql, "BETWEEN 2 AND 10") {
+	if !strings.HasPrefix(sql, "WITH ") || strings.Count(sql, ";") != 0 || !strings.Contains(sql, "groesse.k <= 250 OR wer.p = (SELECT min(w.p)") || !strings.Contains(sql, "min(sent_at) AS erste") || !strings.Contains(sql, "count(DISTINCT sender_id) AS sender") || !strings.Contains(sql, "BETWEEN 2 AND 10") {
 		t.Fatalf("the statement: %s", sql)
 	}
 	for _, s := range []int{http.StatusAccepted, http.StatusServiceUnavailable} {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -13,8 +14,9 @@ import (
 // deleted on the phone, never her own, a deceased's or a hidden one's):
 //
 //   - a group: the cleaned name of a WhatsApp, Signal or MMS group of up
-//     to telefonbuchMax members she shares with at least two of her own
-//     contacts, for each member whose card lacks it;
+//     to telefonbuchMax members, for each of her own contacts in it whose
+//     card lacks it; a group with fewer than two of them, a bigger one or
+//     one all of them carry already is shown with why (Info);
 //   - Kennengelernt über: a card named „Paul via Lena“ whose Lena is one
 //     of her own contacts, when the card names nobody yet;
 //   - a Zusatz for two (or more) of one first name („Thomas (Kita)“): a
@@ -58,12 +60,16 @@ type telVorschlag struct {
 	Weil  string
 }
 
-// telGruppenVorschlag is one group with the members whose cards lack it
-// and its chats' last message (zero: none known).
+// telGruppenVorschlag is one group with the members whose cards lack it,
+// its chats' last message (zero: none known), its size, the names of her
+// contacts in it and, for a group only shown, why (telInfo).
 type telGruppenVorschlag struct {
-	Name, Titel, Quelle string
-	Zuletzt             time.Time
-	Mitglieder          []telVorschlag
+	Name, Titel, Quelle, Info string
+	Zuletzt                   time.Time
+	Groesse                   int
+	Mitglieder                []telVorschlag
+	Erkannt                   []string
+	ohneNummer                bool
 }
 
 // telVettern are contacts of one first name, with the Zusatz suggested for each.
@@ -78,8 +84,14 @@ type telefonVorschlaege struct {
 	Zusatz  []telVettern
 }
 
-// Zahl is how many suggestions there are: a group, an Über, a first name each.
-func (t telefonVorschlaege) Zahl() int { return len(t.Gruppen) + len(t.Ueber) + len(t.Zusatz) }
+// Zahl is how many suggestions there are: a group with a member to take, an Über, a first name each.
+func (t telefonVorschlaege) Zahl() int {
+	n := len(t.Ueber) + len(t.Zusatz)
+	for _, g := range t.Gruppen {
+		n += min(1, len(g.Mitglieder))
+	}
+	return n
+}
 
 // telefonbuchSicht is what „Fürs Telefonbuch“ reads of the net.
 type telefonbuchSicht struct {
@@ -163,9 +175,9 @@ func (k buchKarte) inGruppe(g string) bool {
 	return slices.ContainsFunc(k.kategorien, func(c string) bool { return strings.EqualFold(c, g) })
 }
 
-// gruppenVorschlaege: each group of two or more of her own contacts, by
-// its name (two chats of one name are one group), its members without it,
-// the last active first (owner 2026-11-29: „viele Gruppen waren wirklich alt“).
+// gruppenVorschlaege: each group by its name (two chats of one name are
+// one group), its members without it, the last active first (owner
+// 2026-11-29: „viele Gruppen waren wirklich alt“); none left out (telInfo).
 func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGruppenVorschlag {
 	var out []telGruppenVorschlag
 	wo := map[string]int{}
@@ -177,7 +189,7 @@ func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGr
 			}
 		}
 		name, quelle := s.gruppenName(g)
-		if len(dabei) < 2 || name == "" {
+		if name == "" {
 			continue
 		}
 		i, da := wo[klar(name)]
@@ -188,8 +200,12 @@ func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGr
 		if g.Zuletzt.After(out[i].Zuletzt) {
 			out[i].Zuletzt = g.Zuletzt
 		}
+		out[i].Groesse, out[i].ohneNummer = max(out[i].Groesse, g.Groesse), out[i].ohneNummer || g.OhneNummer > 0
 		for _, k := range dabei {
 			uid := uidVon(k.key)
+			if !slices.Contains(out[i].Erkannt, k.name) {
+				out[i].Erkannt = append(out[i].Erkannt, k.name)
+			}
 			if k.inGruppe(name) || slices.ContainsFunc(out[i].Mitglieder, func(v telVorschlag) bool { return v.Zeile.UID == uid }) {
 				continue
 			}
@@ -197,14 +213,37 @@ func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGr
 				Weil: "in der Gruppe „" + g.Titel + "“"})
 		}
 	}
-	out = slices.DeleteFunc(out, func(g telGruppenVorschlag) bool { return len(g.Mitglieder) == 0 })
-	for _, g := range out {
+	for i, g := range out {
 		slices.SortFunc(g.Mitglieder, func(a, b telVorschlag) int { return strings.Compare(a.Zeile.Name, b.Zeile.Name) })
+		slices.Sort(g.Erkannt)
+		out[i].Info = telInfo(g)
 	}
 	slices.SortFunc(out, func(a, b telGruppenVorschlag) int {
 		return cmp.Or(b.Zuletzt.Compare(a.Zuletzt), len(b.Mitglieder)-len(a.Mitglieder), strings.Compare(klar(a.Name), klar(b.Name)))
 	})
 	return out
+}
+
+// telInfo is why a group is only shown, or what makes it a group of one
+// (owner 2026-11-29, „große Gruppen nicht still weglassen“): too big to
+// read, none or one of her contacts recognised, all of them in it
+// already; "" a plain suggestion.
+func telInfo(g telGruppenVorschlag) string {
+	n, mitglieder := len(g.Erkannt), anzahl(g.Groesse, "Mitglied", "Mitglieder")+" · "
+	erkannt := fmt.Sprintf("%d davon in deinen Kontakten erkannt", n)
+	switch {
+	case n == 0 && g.Groesse > telefonbuchMax:
+		return "zu groß (" + anzahl(g.Groesse, "Mitglied", "Mitglieder") + ")"
+	case n == 0 && g.ohneNummer:
+		return mitglieder + "keiner erkannt – WhatsApp zeigt die Nummern nicht"
+	case n == 0:
+		return mitglieder + "keiner davon in deinen Kontakten erkannt"
+	case len(g.Mitglieder) == 0:
+		return mitglieder + erkannt + " · alle schon in der Gruppe"
+	case n == 1:
+		return mitglieder + erkannt
+	}
+	return ""
 }
 
 // eineVon is the one card among ks named wer (its whole name, else its

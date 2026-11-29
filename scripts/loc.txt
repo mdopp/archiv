@@ -75,4 +75,10 @@
 # answer, Rückgängig on the row; the tab's script and look; telefonbuch_vorschlag.go the last message):
 # apps/ at 28,559, the minimum; owner 2026-11-29 (Telefonbuch: suchen, alt, schnell wählen), owner approved
 # 2026-11-29 „Ja zur Obergrenze“.
-28560 apps
+# 28623: raised 2026-11-29 with „Fürs Telefonbuch“, no group left out (+63: telefonbuch_vorschlag.go telInfo —
+# a group too big (over 250, read by title and size only), with none or one of her contacts recognised
+# (lid only: „WhatsApp zeigt die Nummern nicht“) or all of them in it already is a row that says why;
+# gespraeche.go telefonbuchMax 80 → 250, the members without a number; telefonbuch_seite.go the row
+# without a tick, its members in the details, the search): apps/ at 28,622, the minimum; owner 2026-11-29
+# (große Gruppen nicht still weglassen), approved „Das ist eine gute Regel“.
+28623 apps

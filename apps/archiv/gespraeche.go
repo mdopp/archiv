@@ -53,8 +53,9 @@ const (
 	gruppeMin       = 3  // a chat of two is no group
 	gruppeMax       = 30 // a bigger chat is a club, a class, a street
 	// telefonbuchMax: a chat up to this size is read for „Fürs Telefonbuch“
-	// only (owner 2026-11-29: a class's or a Kita's parents), never for the net
-	telefonbuchMax  = 80
+	// only (owner 2026-11-29: a class's or a Kita's parents, „Abschluss
+	// 1995“), never for the net; a bigger one only by its title and size
+	telefonbuchMax  = 250
 	fadenMin        = 2
 	fadenMax        = 10 // a mail to more is a circular
 	gespraechDeckel = 2.0
@@ -78,6 +79,9 @@ type netzGespraech struct {
 	// Sender: how many of its people wrote in it; 0 a table read before
 	// the archive asked (counted as before)
 	Sender int `json:"s,omitempty"`
+	// OhneNummer: how many took part with neither number nor address (a
+	// WhatsApp member known only by its lid)
+	OhneNummer int `json:"o,omitempty"`
 }
 
 // zaehlt: the conversation is within its kind's size.
@@ -93,9 +97,11 @@ func (g netzGespraech) zaehlt() bool {
 	return false
 }
 
-// fuersTelefon: a group chat of the size „Fürs Telefonbuch“ reads beyond the net's.
+// fuersTelefon: a titled group chat „Fürs Telefonbuch“ reads beyond the
+// net's: bigger, or with fewer than two of the cards (owner 2026-11-29:
+// no group left out silently).
 func (g netzGespraech) fuersTelefon() bool {
-	return g.Art == gespraechChat && g.Groesse > gruppeMax && g.Groesse <= telefonbuchMax
+	return g.Art == gespraechChat && g.Titel != "" && g.Groesse >= gruppeMin && (g.Groesse > gruppeMax || len(g.Wer) < 2)
 }
 
 // gespraechsTeilnehmer is one who took part, as msgvault knows them.
@@ -120,7 +126,8 @@ type rohGespraech struct {
 
 // gespraecheSQL is the one read-only statement: the chats (of
 // direktGroesse..telefonbuchMax members: the person's chats with one other and
-// the groups; msgvault calls an MMS group a direct_chat) and the mail threads (fadenMin..fadenMax addresses among
+// the groups; msgvault calls an MMS group a direct_chat; a bigger chat as
+// one row, for its title and size) and the mail threads (fadenMin..fadenMax addresses among
 // From, To and Cc), one row per conversation and participant. Size is
 // cut here too, so a big inbox does not send every newsletter's rows.
 func gespraecheSQL() string {
@@ -149,7 +156,7 @@ SELECT CAST(c.id AS VARCHAR) AS gespraech, c.art, c.titel, groesse.k AS groesse,
   strftime(nach.zuletzt, '%%Y-%%m-%%dT%%H:%%M:%%SZ') AS zuletzt, strftime(nach.erste, '%%Y-%%m-%%dT%%H:%%M:%%SZ') AS erste, nach.liste, nach.sender,
   CAST(p.id AS VARCHAR) AS teilnehmer, COALESCE(p.phone_number, '') AS telefon, COALESCE(p.email_address, '') AS mail
 FROM c JOIN nach ON nach.g = c.id JOIN groesse ON groesse.g = c.id JOIN wer ON wer.g = c.id JOIN participants p ON p.id = wer.p
-WHERE (c.art = '%[2]s' AND groesse.k BETWEEN %[3]d AND %[4]d) OR (c.art = '%[1]s' AND groesse.k BETWEEN %[5]d AND %[6]d)
+WHERE (c.art = '%[2]s' AND groesse.k >= %[3]d AND (groesse.k <= %[4]d OR wer.p = (SELECT min(w.p) FROM wer w WHERE w.g = c.id))) OR (c.art = '%[1]s' AND groesse.k BETWEEN %[5]d AND %[6]d)
 ORDER BY c.id, p.id`, gespraechMail, gespraechChat, direktGroesse, telefonbuchMax, fadenMin, fadenMax)
 }
 
@@ -269,11 +276,18 @@ func gespraecheZuordnen(roh []rohGespraech, ks []buchKarte) []netzGespraech {
 		case r.Art == gespraechChat:
 			g.Titel = r.Titel
 		}
-		if !g.zaehlt() && !g.fuersTelefon() || r.Liste || slices.ContainsFunc(r.Wer, func(t gespraechsTeilnehmer) bool { return massenAdresse(t.Mail) }) {
+		telefon := g.fuersTelefon() // any titled group, before its cards
+		if !g.zaehlt() && !telefon || r.Liste || slices.ContainsFunc(r.Wer, func(t gespraechsTeilnehmer) bool { return massenAdresse(t.Mail) }) {
 			continue
 		}
 		erkannt := 0
 		for _, t := range r.Wer {
+			if r.Groesse > telefonbuchMax {
+				break
+			}
+			if t.Telefon == "" && t.Mail == "" {
+				g.OhneNummer++
+			}
 			keys := teilnehmerKarten(t, ks)
 			if len(keys) > 0 {
 				erkannt++
@@ -284,7 +298,7 @@ func gespraecheZuordnen(roh []rohGespraech, ks []buchKarte) []netzGespraech {
 				}
 			}
 		}
-		if erkannt >= 2 { // one person's two cards are no pair
+		if erkannt >= 2 || telefon { // one person's two cards are no pair
 			out = append(out, g)
 		}
 	}

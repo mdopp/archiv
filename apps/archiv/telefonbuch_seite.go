@@ -112,13 +112,16 @@ func (t telefonVorschlaege) alle() (out []telVorschlag) {
 	return out
 }
 
-// ohne are t without what she took or refused; a section left empty goes.
+// ohne are t without what she took or refused; a section left empty goes
+// (a group only shown stays).
 func (t telefonVorschlaege) ohne(es map[string]telEntscheid) telefonVorschlaege {
 	weg := func(v telVorschlag) bool { e, da := es[v.id()]; return da && e.Was != telVersucht }
+	t.Gruppen = slices.DeleteFunc(t.Gruppen, func(g telGruppenVorschlag) bool {
+		return len(g.Mitglieder) > 0 && !slices.ContainsFunc(g.Mitglieder, func(v telVorschlag) bool { return !weg(v) })
+	})
 	for i := range t.Gruppen {
 		t.Gruppen[i].Mitglieder = slices.DeleteFunc(t.Gruppen[i].Mitglieder, weg)
 	}
-	t.Gruppen = slices.DeleteFunc(t.Gruppen, func(g telGruppenVorschlag) bool { return len(g.Mitglieder) == 0 })
 	t.Ueber = slices.DeleteFunc(t.Ueber, weg)
 	for i := range t.Zusatz {
 		t.Zusatz[i].Zeilen = slices.DeleteFunc(t.Zusatz[i].Zeilen, weg)
@@ -182,7 +185,7 @@ func (w *Web) telefonbuchTab(b *strings.Builder, r *http.Request) {
 	case !ok:
 		fmt.Fprintf(b, `<p class=ruhig><span class="punkt grau"></span>%s</p>`, esc(saysTelefonbuchNetz))
 		return
-	case t.Zahl() == 0:
+	case t.Zahl()+len(t.Gruppen) == 0:
 		fmt.Fprintf(b, `<div class=gut><span class=punkt></span><p>%s</p></div>`, esc(saysTelefonbuchLeer))
 	default:
 		fmt.Fprintf(b, `<p class=k>%s</p><form method=get action="/tresor" role=search id=tb-suche><input type=hidden name=tab value=telefonbuch><input type=search name=q id=tb-q value="%s" aria-label="Gruppe oder Person suchen" placeholder="Gruppe oder Person suchen …" autocomplete=off><button>Suchen</button></form>`,
@@ -277,16 +280,17 @@ func telGruppeTreffer(g telGruppenVorschlag, q string) (zeigen bool, mit []strin
 	if telTrifft(q, telSuch(g.Name, g.Titel)) {
 		return true, nil
 	}
-	for _, m := range g.Mitglieder {
-		if telTrifft(q, klar(m.Zeile.Name)) {
-			mit = append(mit, m.Zeile.Name)
+	for _, m := range g.Erkannt {
+		if telTrifft(q, klar(m)) {
+			mit = append(mit, m)
 		}
 	}
 	return len(mit) > 0, mit
 }
 
-// telGruppeZeile is one group: its tick, name, how many of hers, its last
-// message; its members, each ticked, only in its details. A search for a
+// telGruppeZeile is one group: its tick (none to take: off), name, how
+// many of hers or its Info, its last message; its members, each to take
+// ticked, only in its details. A search for a
 // person shows the group with her named („mit Lena Berg“); false when the
 // search hides it.
 func telGruppeZeile(b *strings.Builder, g telGruppenVorschlag, es map[string]telEntscheid, q string) bool {
@@ -296,12 +300,18 @@ func telGruppeZeile(b *strings.Builder, g telGruppenVorschlag, es map[string]tel
 	for i, m := range mit {
 		mitText += map[bool]string{true: "mit ", false: ", "}[i == 0] + `<mark>` + esc(m) + `</mark>`
 	}
-	fmt.Fprintf(b, `<li class=tb-reihe data-reihe data-such="%s"%s><input type=checkbox name=gruppe value="%s" aria-label="%s"><details><summary><b>%s</b><span class=k>%s%s</span><span class="k tb-mit"%s>%s</span></summary><p class=k>„%s“ · %s</p><div class=chips>`,
-		esc(telSuch(g.Name, g.Titel)), telVerborgen(zeigen), esc(klar(g.Name)), esc(g.Name+" auswählen"), esc(g.Name), esc(anzahl(len(g.Mitglieder), "deiner Kontakte", "deiner Kontakte")), esc(telZuletzt(g.Zuletzt)),
+	fmt.Fprintf(b, `<li class=tb-reihe data-reihe data-such="%s"%s><input type=checkbox name=gruppe value="%s" aria-label="%s"%s><details><summary><b>%s</b><span class=k>%s%s</span><span class="k tb-mit"%s>%s</span></summary><p class=k>„%s“ · %s</p><div class=chips>`,
+		esc(telSuch(g.Name, g.Titel)), telVerborgen(zeigen), esc(klar(g.Name)), esc(g.Name+" auswählen"), map[bool]string{true: " disabled"}[len(g.Mitglieder) == 0], esc(g.Name),
+		esc(cmp.Or(g.Info, anzahl(len(g.Mitglieder), "deiner Kontakte", "deiner Kontakte"))), esc(telZuletzt(g.Zuletzt)),
 		telVerborgen(len(mit) > 0), mitText, esc(g.Titel), esc(quelle))
 	for _, m := range g.Mitglieder {
 		klasse := map[bool]string{true: "chip treffer", false: "chip"}[slices.Contains(mit, m.Zeile.Name)]
 		fmt.Fprintf(b, `<label class="%s" data-wer="%s"><input type=checkbox name=id value="%s" checked>%s%s</label>`, klasse, esc(m.Zeile.Name), esc(m.id()), esc(m.Zeile.Name), telStand(es, m))
+	}
+	for _, n := range g.Erkannt { // in it already
+		if !slices.ContainsFunc(g.Mitglieder, func(m telVorschlag) bool { return m.Zeile.Name == n }) {
+			fmt.Fprintf(b, `<span class="%s" data-wer="%s">%s</span>`, map[bool]string{true: "chip treffer", false: "chip"}[slices.Contains(mit, n)], esc(n), esc(n))
+		}
 	}
 	b.WriteString(`</div></details></li>`)
 	return zeigen

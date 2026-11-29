@@ -282,7 +282,7 @@ func TestTelefonbuchAlle(t *testing.T) {
 	if len(ps) != 3 || ps[0].Nonce == ps[1].Nonce {
 		t.Fatalf("six lines in packets of two: %d", len(ps))
 	}
-	if page := wt2.rufe("GET", telefonbuchTabPfad, anna, nil).Body.String(); strings.Contains(page, "Gruppen (") || !strings.Contains(page, "Übernommen und abgelehnt (6)") {
+	if page := wt2.rufe("GET", telefonbuchTabPfad, anna, nil).Body.String(); !strings.Contains(page, "Gruppen (1)") || strings.Contains(page, `data-such="kita`) || !strings.Contains(page, "Übernommen und abgelehnt (6)") {
 		t.Fatalf("after all:\n%s", page)
 	}
 }
