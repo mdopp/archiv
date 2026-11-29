@@ -432,6 +432,20 @@ func TestRelationen(t *testing.T) {
 	}
 }
 
+// A household card's RELATED type, as Homes writes it, reads in German:
+// never „acquaintance“ or another English type (owner 2026-11-29).
+func TestBeziehungsWortDeutsch(t *testing.T) {
+	for typ, want := range map[string]string{"acquaintance": "Bekannte/r", "kin": "Verwandt", "x-ex-partner": "Ex-Partner/in", "co-worker": "Kollege/Kollegin",
+		"neighbor": "Nachbar/in", "sweetheart": "Partner/in", "spouse": "Ehepartner/in", "x-referred-by": "Kennengelernt über", "Patentante": "Patentante"} {
+		if got := beziehungsWort(typ); got != want {
+			t.Errorf("%s: %q, want %q", typ, got, want)
+		}
+	}
+	if relWie["expartnerin"] != "" || relWie["bekannter"] != "" {
+		t.Fatal("an ex-partner or an acquaintance feeds the family rules")
+	}
+}
+
 // The household book the archive may not read yet (the laib rights come
 // separately): the net is made of the photos and the phone's book, and
 // the page says plainly what is missing.

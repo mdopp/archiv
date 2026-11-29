@@ -95,7 +95,7 @@ func (w *Web) erkanntSeite(rw http.ResponseWriter, r *http.Request, code int, me
 		for _, g := range gs[:min(len(gs), erkanntZeigen)] {
 			warum := "„" + g.Wort + "“ im Namen"
 			if g.Modell {
-				warum = "das Modell deiner Box hat Namen, Mitglieder und ein paar Nachrichten gelesen"
+				warum = "das Modell deiner Box hat den Namen der Gruppe und die Zahl ihrer Mitglieder gelesen, sonst nichts"
 			}
 			fmt.Fprintf(&b, `<li class=tu><div>%s<span class=k>%s</span></div><form method=post action="%s" class=knoepfe><input type=hidden name=gruppe value="%s"><input type=hidden name=liste value=1><input type=hidden name=zurueck value="%s"><button name=art value="%s" data-laeuft="Merkt es …">Stimmt</button><a class=k href="%s">Anders nennen</a></form></li>`,
 				esc("„"+g.Titel+"“: "+kategorieWorte[g.Vorschlag]+"?"), esc("Vorschlag, weil "+warum+"."), antwortPfad, esc(g.ID), erkanntPfad, esc(g.Vorschlag), esc(gruppenTabPfad+"#g-"+g.ID))

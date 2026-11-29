@@ -199,6 +199,7 @@ func (w *Web) kanteFrage(s *strings.Builder, n *Netz, p PaarSicht, hier string, 
 		s.WriteString(chipGewaehlt(a, kurzWort(a), klasse(a)))
 	}
 	s.WriteString(chipGewaehlt(artKeine, "keine Beziehung", klasse(artKeine)) + chipGewaehlt(artFremd, fremdWort(p.Ich), klasse(artFremd)) +
+		chipGewaehlt(artWeissNicht, "weiß ich nicht", klasse(artWeissNicht)) +
 		`<details class=mehr><summary>mehr …</summary><div class=chips>`)
 	for _, a := range arten {
 		if !slices.Contains(vorn, a) {
@@ -239,6 +240,8 @@ func artJetzt(art string) string {
 		return "kennen sich nicht"
 	case artKennen:
 		return "kennen sich"
+	case artWeissNicht:
+		return "unbekannt"
 	}
 	return kurzWort(art)
 }

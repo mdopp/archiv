@@ -902,7 +902,9 @@ inside the open vault; closed, there is no net, not even in memory.
   Neffe/Nichte, Cousin/e, Schwiegereltern, Schwiegerkind,
   Schwager/Schwägerin, Freund/in, Kollege/Kollegin, Nachbar/in,
   Bekannte/r, sonstige verwandt, and „Kennen sich nicht“ (the tie leaves
-  the net); „Keine Beziehung“ is never asked again, „Später“ comes last.
+  the net); „Keine Beziehung“ and „Weiß ich nicht“ are never asked again
+  (the person reads „unbekannt“ under the name, the edge page sets it
+  anew; owner 2026-11-29), „Später“ comes last.
 - **A portion per visit**: the tab shows at most ten („Fragen 10“, on
   the card „noch 10 Fragen“), less what was answered since the
   visit began; never the backlog. A visit begins when the person comes
@@ -914,7 +916,7 @@ inside the open vault; closed, there is no net, not even in memory.
   at a time, „Genug für jetzt“ to stop).
 - On the main page one at a time: both faces (initials), „X ist für Y
   …“, four kinds as chips (the suggestion marked), „kennen sich nicht“ („kenne ich nicht“ when it asks about the person),
-  „mehr …“ for the rest, why it is suggested, and where the answer goes
+  „weiß ich nicht“, „mehr …“ for the rest, why it is suggested, and where the answer goes
   („kommt ins Adressbuch der Familie“, „kommt nur auf dein Handy“, or
   „bleibt in deinem Archiv“ with the reason: a person only on photos
   cannot be written).
@@ -1127,7 +1129,8 @@ Nachrichten und Bilder kommen … und diese Kante schnell nachbessern“).
   back to Erkannt when it came from there, else to the questions.
 - On top both faces and the relation as the question card's chips, the
   current kind pressed (an answer, one that followed from an answer, or a
-  phone book's), „keine Beziehung“ and „kennen sich nicht“ beside them. A
+  phone book's), „keine Beziehung“, „kennen sich nicht“ and „weiß ich
+  nicht“ beside them. A
   pair that is an open question has its suggestion marked and its reason
   said, so one tap confirms. A tap sets the kind whether or not the pair
   is asked (`Festlegen`): what Homes wrote of the pair (and of what
