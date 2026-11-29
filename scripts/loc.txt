@@ -90,4 +90,8 @@
 # row of counts for Homes, no name; protokoll.go the cumulative count per source for Homes' report; the passkey
 # first on the closed page; the „Seit dem letzten Mal“ card moved to Homes, ADR 0005 §2): apps/ at 28,690, the
 # minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
-28691 apps
+# 29143: raised 2026-11-29 with contract 2 (+452: homes_v2.go — GET /homes/v2 with the signed report of counts
+# and dates, the live suggestions incl. Steht nahe / Lange nichts gehört only while open and granted, the signed
+# decisions back from Homes; the program „Vorschläge in Homes zeigen“; the opening's way back to Homes): apps/ at
+# 29,142, the minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
+29143 apps

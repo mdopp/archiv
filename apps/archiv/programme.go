@@ -24,6 +24,7 @@ const (
 	progDatenpfleger = "datenpfleger"
 	progAufgaben     = "aufgaben"
 	progTelefonbuch  = "telefonbuch"
+	progVorschlaege  = "vorschlaege"
 )
 
 const (
@@ -52,12 +53,15 @@ var programme = []programm{
 	// owner 2026-11-29: its own program, deselectable; what she takes leaves the vault at her tap
 	{progTelefonbuch, "Fürs Telefonbuch", "schlägt Gruppen, „Kennengelernt über“ und Zusätze für dein Telefonbuch vor; was du übernimmst, geht an Homes und auf dein Telefon",
 		tresor.Rechte{tresor.Kontakte: l, tresor.Nachrichten: l, tresor.Beziehungen: ls}},
+	// homes ADR 0005 §4, §7: live, only to her, only while open; Homes stores none of it
+	{progVorschlaege, "Vorschläge in Homes zeigen", "zeigt dir in Homes, nur solange dein Archiv offen ist, seine Vorschläge (Beziehungen, Geburtstage, fürs Telefonbuch) und wer dir nahe steht, ohne Nachrichtentext; Homes speichert davon nichts, und was du dort entscheidest, merkt sich dein Archiv",
+		tresor.Rechte{tresor.Kontakte: l, tresor.Beziehungen: ls}},
 }
 
 // nachgereicht are the programs that came after a person's choice was
 // first kept: one her kept choice does not name yet is offered with all
 // it asks for, as at a first opening; once she chose, her choice holds.
-var nachgereicht = []string{progAufgaben, progTelefonbuch}
+var nachgereicht = []string{progAufgaben, progTelefonbuch, progVorschlaege}
 
 // bereichNamen are the areas as the page says them.
 var bereichNamen = map[tresor.Bereich]string{
@@ -67,7 +71,7 @@ var bereichNamen = map[tresor.Bereich]string{
 
 // Programme are the programs' ways into the vault.
 type Programme struct {
-	Importe, Nachrichten, Stammbaum, Datenpfleger, Aufgaben, Telefonbuch Innen
+	Importe, Nachrichten, Stammbaum, Datenpfleger, Aufgaben, Telefonbuch, Vorschlaege Innen
 }
 
 func neueProgramme(t *Tresor) Programme {
@@ -78,6 +82,7 @@ func neueProgramme(t *Tresor) Programme {
 		Datenpfleger: Innen{t.Programm(progDatenpfleger)},
 		Aufgaben:     Innen{t.Programm(progAufgaben)},
 		Telefonbuch:  Innen{t.Programm(progTelefonbuch)},
+		Vorschlaege:  Innen{t.Programm(progVorschlaege)},
 	}
 }
 

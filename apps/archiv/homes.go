@@ -51,27 +51,45 @@ const (
 	saysHomesWartet = "Das wartet in deinem Archiv, bis du es öffnest."
 )
 
-func (w *Web) homesVertrag(rw http.ResponseWriter, r *http.Request) {
+// homesDarf checks Homes' key, the method and that person is this
+// archive's; false: answered.
+func (w *Web) homesDarf(rw http.ResponseWriter, r *http.Request, methode, person string) bool {
 	if w.HomesSecret == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get(homesKeyHeader)), []byte(w.HomesSecret)) != 1 {
 		jsonFehler(rw, http.StatusUnauthorized, saysNichtAngemeldet)
-		return
+		return false
 	}
-	if r.Method != http.MethodGet {
-		jsonFehler(rw, http.StatusMethodNotAllowed, "Nur GET.")
-		return
+	if r.Method != methode {
+		jsonFehler(rw, http.StatusMethodNotAllowed, "Nur "+methode+".")
+		return false
 	}
-	if r.URL.Query().Get("person") != w.Person { // this archive is its person's only
+	if person != w.Person { // this archive is its person's only
 		jsonFehler(rw, http.StatusForbidden, saysNichtDeins)
-		return
+		return false
 	}
+	return true
+}
+
+// homesKopf is contract 1's answer (v 1 or 2: the same fields).
+func (w *Web) homesKopf(v int) homesAntwort {
 	basis := strings.TrimRight(w.PublicURL, "/")
-	a := homesAntwort{Vertrag: 1, Name: "Dein Archiv", Icon: "archiv", Link: basis + "/tresor", Zeile: saysHomesZeile}
+	a := homesAntwort{Vertrag: v, Name: "Dein Archiv", Icon: "archiv", Link: basis + "/tresor", Zeile: saysHomesZeile}
 	if as, ok := w.homesAufgaben(basis); ok {
 		a.Aufgaben = &as
 	}
+	return a
+}
+
+func (w *Web) homesVertrag(rw http.ResponseWriter, r *http.Request) {
+	if w.homesDarf(rw, r, http.MethodGet, r.URL.Query().Get("person")) {
+		homesJSON(rw, http.StatusOK, w.homesKopf(1))
+	}
+}
+
+func homesJSON(rw http.ResponseWriter, code int, v any) {
 	rw.Header().Set("Content-Type", "application/json; charset=utf-8")
 	rw.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(rw).Encode(a)
+	rw.WriteHeader(code)
+	json.NewEncoder(rw).Encode(v)
 }
 
 // homesAufgaben are the person's tasks, worked out in the open vault by
@@ -91,17 +109,7 @@ func (w *Web) homesAufgaben(basis string) ([]homesAufgabe, bool) {
 		out = append(out, homesAufgabe{ID: "schluessel", Titel: "Im Archiv fehlt ein Schlüssel", Warum: "Ohne ihn kommt nicht alles in dein Archiv.",
 			Link: basis + "/tresor/quellen", Art: "schluessel"})
 	}
-	fragen, vorschlaege, aufraeumen := 0, 0, 0
-	n := w.Umfeld.NetzFuer(innen)
-	if n != nil {
-		fragen, vorschlaege = len(n.Fragen()), n.Erkannt(w.Umfeld.Stand(), w.Umfeld.modellDa()).Vorschlaege()
-	}
-	if t, _, ok := w.telefonbuchStand(innen); ok && w.P.Telefonbuch.auf() {
-		vorschlaege += t.Zahl()
-	}
-	if innen.darf(tresor.Kontakte, tresor.Lesen) && innen.darf(tresor.Notizen, tresor.Lesen) {
-		aufraeumen = w.pflege.zaehlen(innen, n, w.jetzt(), false)
-	}
+	fragen, vorschlaege, aufraeumen := w.homesZahlen(innen)
 	var teile []string
 	for _, x := range []struct {
 		n          int
@@ -115,4 +123,21 @@ func (w *Web) homesAufgaben(basis string) ([]homesAufgabe, bool) {
 		out = append(out, homesAufgabe{ID: "wartet", Titel: "Archiv: " + strings.Join(teile, ", "), Warum: saysHomesWartet, Link: basis + "/tresor"})
 	}
 	return out, true
+}
+
+// homesZahlen are what waits in the open vault, as innen may count it:
+// the open questions, the suggestions (Beziehungen and Fürs Telefonbuch),
+// what the Datenpfleger found.
+func (w *Web) homesZahlen(innen Innen) (fragen, vorschlaege, aufraeumen int) {
+	n := w.Umfeld.NetzFuer(innen)
+	if n != nil {
+		fragen, vorschlaege = len(n.Fragen()), n.Erkannt(w.Umfeld.Stand(), w.Umfeld.modellDa()).Vorschlaege()
+	}
+	if t, _, ok := w.telefonbuchStand(innen); ok && w.P.Telefonbuch.auf() {
+		vorschlaege += t.Zahl()
+	}
+	if innen.darf(tresor.Kontakte, tresor.Lesen) && innen.darf(tresor.Notizen, tresor.Lesen) {
+		aufraeumen = w.pflege.zaehlen(innen, n, w.jetzt(), false)
+	}
+	return fragen, vorschlaege, aufraeumen
 }

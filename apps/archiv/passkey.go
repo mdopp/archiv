@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
@@ -234,7 +235,7 @@ func (w *Web) oeffnenPasskey(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch err := w.Tresor.Oeffnen(r.Context(), pw, w.Freigaben.ausFormular(r)); {
 	case err == nil:
-		http.Redirect(rw, r, "/tresor?m=offen", http.StatusSeeOther)
+		http.Redirect(rw, r, cmp.Or(w.zurueckNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
 	case errors.Is(err, ErrFalschesPasswort):
 		w.antwort(rw, r, http.StatusForbidden, "", saysPasskeyFalsch)
 	default:
