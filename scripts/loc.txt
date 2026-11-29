@@ -84,5 +84,5 @@
 # 28638: raised 2026-11-29 with the Archiv-Durchsicht's quick fixes (+14: fragen.go, fragen_seite.go,
 # kante_seite.go „Weiß ich nicht“ — kept, never asked again, „unbekannt“ on the person, set anew on the edge
 # page; telefonbuch.go every RELATED type in German, x-ex-partner read): apps/ at 28,637, the minimum;
-# owner 2026-11-29 (Archiv-Durchsicht: Sofort-Korrekturen).
+# owner 2026-11-29 (Archiv-Durchsicht: Sofort-Korrekturen), owner approved 2026-11-29 „Ja“.
 28638 apps
