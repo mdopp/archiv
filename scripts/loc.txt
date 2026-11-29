@@ -53,4 +53,10 @@
 # the chats of up to 80 for the phone book only, their first message; the group model's message
 # statement and its tool went, it gets only a title and a size; Homes' value rule, eineZeile): apps/ at 27,270, the minimum;
 # owner 2026-11-29 (Fürs Telefonbuch), approved „Passt alles“ (+~1,500 for the feature).
-27271 apps
+# 27864: raised 2026-11-29 with „Fürs Telefonbuch“, step 2: the Telefonbuch tab and the tap (+593:
+# telefonbuch_seite.go — the three sections, Übernehmen, Nein, Rückgängig sending the reverse,
+# „Alle Gruppen“ in packets of 200, the post to Homes' /intern/telefonbuch, the toasts; the
+# program „Fürs Telefonbuch“, offered once; the count task for Homes; homesPosten shared with the
+# relations' post): apps/ at 27,863, the minimum; owner 2026-11-29 (Fürs Telefonbuch), approved
+# „Passt alles“ (+~1,500 for the feature).
+27864 apps

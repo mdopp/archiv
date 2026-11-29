@@ -103,6 +103,9 @@ func (w *Web) homesAufgaben(basis string) ([]homesAufgabe, bool) {
 			out = append(out, homesAufgabe{ID: "fragen", Titel: "Im Archiv: " + anzahl(zahl, "Frage", "Fragen") + " offen", Warum: warum, Link: basis + "/tresor"})
 		}
 	}
+	if t, _, ok := w.telefonbuchStand(innen); ok && t.Zahl() > 0 && w.P.Telefonbuch.auf() { // a count only, never a name (owner 2026-11-29)
+		out = append(out, homesAufgabe{ID: "telefonbuch", Titel: "Fürs Telefonbuch: " + anzahl(t.Zahl(), "Vorschlag", "Vorschläge") + " im Archiv", Link: basis + telefonbuchTabPfad})
+	}
 	if innen.darf(tresor.Kontakte, tresor.Lesen) && innen.darf(tresor.Notizen, tresor.Lesen) {
 		if zahl, erst := w.pflege.zaehlen(innen, n, w.jetzt(), false), w.pflege.erster(); zahl > 0 {
 			warum := saysHomesPflege

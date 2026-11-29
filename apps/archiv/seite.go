@@ -368,6 +368,7 @@ func (w *Web) seiten() *http.ServeMux {
 	mux.HandleFunc("GET /tresor/kante", w.kanteGet)
 	mux.HandleFunc("GET "+pflegePfad, w.pflegeGet)
 	mux.HandleFunc("POST "+pflegePfad+"/passt", w.pflegePasst)
+	mux.HandleFunc("POST "+telefonbuchPfad, w.telefonbuchPost)
 	mux.HandleFunc("GET /tresor/kante/bild", w.kanteBild)
 	return mux
 }
@@ -1191,6 +1192,7 @@ form[role=search]{display:flex;gap:8px;margin:10px 0 0}form[role=search] input{f
 .gesichter{display:flex;align-items:center;gap:10px}.av{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:hsl(var(--h) 38% 42%)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--panel);color:var(--ink);border:1.5px solid var(--edge);font-size:1rem;padding:0 16px}
 .chip.vorschlag{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+label.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;border-radius:999px}.k.fehler{color:var(--danger)}
 details.mehr{flex-basis:100%}details.mehr>summary{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--muted);cursor:pointer}details.mehr .chips{margin-top:6px}
 .wohin{display:flex;gap:8px;align-items:baseline;font-size:.9rem;color:var(--muted)}
 .fuss{display:flex;justify-content:space-between;align-items:center;gap:8px}.fuss button{margin-left:-8px}

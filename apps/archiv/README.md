@@ -1296,6 +1296,37 @@ suggestion until the person taps (owner 2026-11-11).
   rule drops emojis, years and seasons („2023/24“, „'19“) and
   decorations; nothing left, digits or one character is no name. A
   round logs only how many there are.
+- **Fürs Telefonbuch: the tab** (`telefonbuch_seite.go`, owner
+  2026-11-29): the workplace's fifth tab „Telefonbuch“ shows the
+  suggestions in three folded sections — Gruppen („Kita Sonnenschein · 7
+  deiner Kontakte“, the raw title and where the name comes from quiet
+  under it, the members as ticked chips; „Alle Gruppen übernehmen (N)“ on
+  top), Kennengelernt über, Zusatz („Zwei Thomas:“, each Zusatz editable,
+  40 characters) — and under Fragen one line „N Vorschläge fürs
+  Telefonbuch ›“. Its own program „Fürs Telefonbuch“ (Kontakte and
+  Nachrichten read, Beziehungen read and write), offered once to a choice
+  kept before it; not granted, the tab says so and nothing is read or
+  sent. Each button is a form post; „Überträgt …“ on the button, then a
+  toast with Rückgängig. Only her tap sends: one packet per tap (packets
+  of 200 for „Alle Gruppen“, each a new nonce, a vault locked between two
+  stops after the one sent) to Homes' own port, `POST
+  <ARCHIV_HOMES_INTERN>/intern/telefonbuch`, form `d`, `s`: `d` =
+  base64url(JSON `{"person", "am", "nonce", "zeilen": [{"uid", "name",
+  "art", "vorher", "nachher"}]}`), `s` = base64url(HMAC-SHA256(
+  `ARCHIV_HOMES_SECRET`, `archiv-telefonbuch-1.` + d)), both without
+  padding; `art` `gruppe` (vorher "" adds, nachher "" takes away), `ueber`
+  or `zusatz`. No reason, title, message, number or member list leaves.
+  Homes answers each line's stand; `angenommen` and `schon` are kept as
+  taken, every other (`geaendert`, `wartet`, `weg`, `ungueltig`,
+  `fehler`) is said on its row in German and it stays a suggestion. Homes
+  down, too slow (10 s) or not connected: „… – nichts wurde geändert“ and
+  what to do. Taken and refused stay in the vault
+  (`umfeld/telefonbuch.json`), so a suggestion never returns; a member
+  untied before Übernehmen is a no. „Übernommen und abgelehnt“ lists
+  them: Rückgängig sends the reverse line (the phone undoes it; one Homes
+  found on the phone already, `schon`, is only forgotten), Vergessen
+  forgets. Homes' „Deine Aufgaben“ gets „Fürs Telefonbuch: N Vorschläge
+  im Archiv“ from „Aufgaben für Homes“: a number, no name.
 - **Groups by hand**: the workplace's fourth tab „Gruppen“ lists every
   group chat with a title and two known members, the active ones first
   (30, the rest on „auch … ältere Gruppen zeigen“), each folded: its

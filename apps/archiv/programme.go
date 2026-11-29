@@ -23,6 +23,7 @@ const (
 	progStammbaum    = "stammbaum"
 	progDatenpfleger = "datenpfleger"
 	progAufgaben     = "aufgaben"
+	progTelefonbuch  = "telefonbuch"
 )
 
 const (
@@ -46,14 +47,17 @@ var programme = []programm{
 	{progDatenpfleger, "Datenpfleger", "findet, was in Kontakten, Kalendern und Fotos aufzuräumen ist, und merkt sich dein „Passt so“",
 		tresor.Rechte{tresor.Notizen: ls, tresor.Kontakte: l, tresor.Beziehungen: l}},
 	// archiv ADR 0001 §4, homes ADR 0003: reads only, writes nothing in the vault; what it hands over leaves it
-	{progAufgaben, "Aufgaben für Homes", "zeigt deine offenen Fragen und was aufzuräumen ist in Homes unter „Deine Aufgaben“, mit dem Text der nächsten Frage; dieser Text liegt dann bei Homes, außerhalb des Tresors",
+	{progAufgaben, "Aufgaben für Homes", "zeigt deine offenen Fragen, was aufzuräumen ist und wie viele Vorschläge fürs Telefonbuch es gibt in Homes unter „Deine Aufgaben“, mit dem Text der nächsten Frage; dieser Text liegt dann bei Homes, außerhalb des Tresors",
 		tresor.Rechte{tresor.Beziehungen: l, tresor.Kontakte: l, tresor.Notizen: l}},
+	// owner 2026-11-29: its own program, deselectable; what she takes leaves the vault at her tap
+	{progTelefonbuch, "Fürs Telefonbuch", "schlägt Gruppen, „Kennengelernt über“ und Zusätze für dein Telefonbuch vor; was du übernimmst, geht an Homes und auf dein Telefon",
+		tresor.Rechte{tresor.Kontakte: l, tresor.Nachrichten: l, tresor.Beziehungen: ls}},
 }
 
 // nachgereicht are the programs that came after a person's choice was
 // first kept: one her kept choice does not name yet is offered with all
 // it asks for, as at a first opening; once she chose, her choice holds.
-var nachgereicht = []string{progAufgaben}
+var nachgereicht = []string{progAufgaben, progTelefonbuch}
 
 // bereichNamen are the areas as the page says them.
 var bereichNamen = map[tresor.Bereich]string{
@@ -63,7 +67,7 @@ var bereichNamen = map[tresor.Bereich]string{
 
 // Programme are the programs' ways into the vault.
 type Programme struct {
-	Importe, Nachrichten, Stammbaum, Datenpfleger, Aufgaben Innen
+	Importe, Nachrichten, Stammbaum, Datenpfleger, Aufgaben, Telefonbuch Innen
 }
 
 func neueProgramme(t *Tresor) Programme {
@@ -73,6 +77,7 @@ func neueProgramme(t *Tresor) Programme {
 		Stammbaum:    Innen{t.Programm(progStammbaum)},
 		Datenpfleger: Innen{t.Programm(progDatenpfleger)},
 		Aufgaben:     Innen{t.Programm(progAufgaben)},
+		Telefonbuch:  Innen{t.Programm(progTelefonbuch)},
 	}
 }
 

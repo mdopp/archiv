@@ -56,25 +56,30 @@ func TestKarteFuersTelefon(t *testing.T) {
 	}
 }
 
+// telefonbuchKarten are anna's phone's cards: UID, FN, the rest.
+var telefonbuchKarten = [][3]string{
+	{"ich", "Anna Berg", "N:Berg;Anna;;;\r\nTEL:0170 1111111\r\n"},
+	{"t1", "Thomas Müller", "N:Müller;Thomas;;;\r\nORG:Werk AG\r\nTEL:0171 2222222\r\n"},
+	{"t2", "Thomas Berg", "N:Berg;Thomas;;;\r\nCATEGORIES:Kita Sonnenschein\r\n"},
+	{"l", "Lena Berg", "N:Berg;Lena;;;\r\nTEL:0172 3333333\r\n"},
+	{"p", "Paul via Lena", ""},
+	{"q", "Quentin via Lena", "RELATED;TYPE=x-referred-by;VALUE=text:Lena Berg\r\n"},
+	{"o", "Opa Karl", ""},
+	{"v", "Vera Versteckt", ""},
+	{"k1", "Klaus Klasse", ""},
+	{"k2", "Kurt Klasse", ""},
+}
+
 // telefonbuchNetz is anna's phone with a household card, a group of
 // seven (Kita), a group of fifty (a class), one with her alone among her
 // contacts, two Thomas, a „via“ card, and her own, a deceased's and a
 // hidden card.
 func telefonbuchNetz() (netzTabelle, []buchKarte) {
 	t0 := time.Date(2021, 4, 3, 10, 0, 0, 0, time.UTC)
-	ks := slices.Concat(
-		kartenLesen("haushalt/", karteMit("h1", "Hanna Haus", "")),
-		kartenLesen("privat/",
-			karteMit("ich", "Anna Berg", "N:Berg;Anna;;;\r\n")+
-				karteMit("t1", "Thomas Müller", "N:Müller;Thomas;;;\r\nORG:Werk AG\r\n")+
-				karteMit("t2", "Thomas Berg", "N:Berg;Thomas;;;\r\nCATEGORIES:Kita Sonnenschein\r\n")+
-				karteMit("l", "Lena Berg", "N:Berg;Lena;;;\r\n")+
-				karteMit("p", "Paul via Lena", "")+
-				karteMit("q", "Quentin via Lena", "RELATED;TYPE=x-referred-by;VALUE=text:Lena Berg\r\n")+
-				karteMit("o", "Opa Karl", "")+
-				karteMit("v", "Vera Versteckt", "")+
-				karteMit("k1", "Klaus Klasse", "")+
-				karteMit("k2", "Kurt Klasse", "")))
+	ks := kartenLesen("haushalt/", karteMit("h1", "Hanna Haus", ""))
+	for _, k := range telefonbuchKarten {
+		ks = append(ks, kartenLesen("privat/", karteMit(k[0], k[1], k[2]))...)
+	}
 	var kontakte []netzKontakt
 	for _, k := range ks {
 		kontakte = append(kontakte, netzKontakt{Key: k.key, Name: k.name})

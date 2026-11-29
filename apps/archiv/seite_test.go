@@ -101,6 +101,7 @@ func TestEveryPostRouteAnswers(t *testing.T) {
 		"/tresor/umfeld/schluessel":    {"schluessel": {"kurz"}},
 		"/tresor/umfeld/verbergen":     {"id": {"p-x"}, "art": {"aus"}},
 		"/tresor/pflege/passt":         {"id": {"gibtsnicht"}, "n": {"0"}},
+		"/tresor/telefonbuch":          {"tu": {"nehmen"}, "id": {"gruppe|x|y"}},
 	}
 	for _, zustand := range []string{"uneingerichtet", "offen", "verschlossen"} {
 		wt := neuesWeb(t)

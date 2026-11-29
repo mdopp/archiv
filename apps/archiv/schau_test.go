@@ -17,13 +17,17 @@ import (
 // for ARCHIV_SCHAU_DAUER, signed in as anna: for looking at the pages in a
 // browser; with ARCHIV_SCHAU_VIEL a pair with many chats and threads
 // (kanteViel), with ARCHIV_SCHAU_LEUTE that many more people on anna's
-// photos (schauLeute). Without the variable it does nothing.
+// photos (schauLeute), with ARCHIV_SCHAU_TELEFONBUCH the Telefonbuch tab's
+// box (telBox). Without the variable it does nothing.
 func TestSchau(t *testing.T) {
 	addr := os.Getenv("ARCHIV_SCHAU")
 	if addr == "" {
 		t.Skip("ARCHIV_SCHAU is not set")
 	}
 	wt, ut, _, innen, _ := kanteBox(t)
+	if os.Getenv("ARCHIV_SCHAU_TELEFONBUCH") != "" { // the Telefonbuch tab with telefonbuchNetz's suggestions
+		wt, _ = telBox(t, nil)
+	}
 	if os.Getenv("ARCHIV_SCHAU_VIEL") != "" {
 		kanteViel(t, ut, innen)
 	}
