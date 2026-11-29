@@ -58,9 +58,11 @@ type telVorschlag struct {
 	Weil  string
 }
 
-// telGruppenVorschlag is one group with the members whose cards lack it.
+// telGruppenVorschlag is one group with the members whose cards lack it
+// and its chats' last message (zero: none known).
 type telGruppenVorschlag struct {
 	Name, Titel, Quelle string
+	Zuletzt             time.Time
 	Mitglieder          []telVorschlag
 }
 
@@ -162,7 +164,8 @@ func (k buchKarte) inGruppe(g string) bool {
 }
 
 // gruppenVorschlaege: each group of two or more of her own contacts, by
-// its name (two chats of one name are one group), its members without it.
+// its name (two chats of one name are one group), its members without it,
+// the last active first (owner 2026-11-29: „viele Gruppen waren wirklich alt“).
 func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGruppenVorschlag {
 	var out []telGruppenVorschlag
 	wo := map[string]int{}
@@ -182,6 +185,9 @@ func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGr
 			i, wo[klar(name)] = len(out), len(out)
 			out = append(out, telGruppenVorschlag{Name: name, Titel: g.Titel, Quelle: quelle})
 		}
+		if g.Zuletzt.After(out[i].Zuletzt) {
+			out[i].Zuletzt = g.Zuletzt
+		}
 		for _, k := range dabei {
 			uid := uidVon(k.key)
 			if k.inGruppe(name) || slices.ContainsFunc(out[i].Mitglieder, func(v telVorschlag) bool { return v.Zeile.UID == uid }) {
@@ -196,7 +202,7 @@ func gruppenVorschlaege(eigene map[string]buchKarte, s telefonbuchSicht) []telGr
 		slices.SortFunc(g.Mitglieder, func(a, b telVorschlag) int { return strings.Compare(a.Zeile.Name, b.Zeile.Name) })
 	}
 	slices.SortFunc(out, func(a, b telGruppenVorschlag) int {
-		return cmp.Or(len(b.Mitglieder)-len(a.Mitglieder), strings.Compare(klar(a.Name), klar(b.Name)))
+		return cmp.Or(b.Zuletzt.Compare(a.Zuletzt), len(b.Mitglieder)-len(a.Mitglieder), strings.Compare(klar(a.Name), klar(b.Name)))
 	})
 	return out
 }

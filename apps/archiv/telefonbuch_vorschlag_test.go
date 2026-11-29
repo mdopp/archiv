@@ -87,7 +87,7 @@ func telefonbuchNetz() (netzTabelle, []buchKarte) {
 	gross := []string{"privat/k1", "privat/k2", "privat/ich"}
 	return netzTabelle{Namen: map[string]string{}, Ich: "privat/ich", Kontakte: kontakte,
 		Gespraeche: []netzGespraech{
-			{ID: "1", Art: gespraechChat, Titel: "🌞 Kita Sonnenschein 2023/24 🌞", Groesse: 7, Erste: t0, Zuletzt: t0.AddDate(2, 0, 0),
+			{ID: "1", Art: gespraechChat, Titel: "🌞 Kita Sonnenschein 2023/24 🌞", Groesse: 7, Erste: t0, Zuletzt: t0.AddDate(5, 6, 0),
 				Wer: []string{"privat/ich", "privat/t2", "privat/l", "privat/p", "haushalt/h1", "privat/o", "privat/v"}},
 			{ID: "2", Art: gespraechChat, Titel: "Fußball E2 '19", Groesse: 5, Erste: t0.AddDate(-1, 0, 0), Zuletzt: t0,
 				Wer: []string{"privat/ich", "privat/t1", "privat/l"}},
@@ -112,17 +112,22 @@ func gruppenZeilen(t telefonVorschlaege) (out []string) {
 // Only the person's own phone contacts are suggested: never a household
 // card, her own, a deceased's or a hidden one's, never a group already on
 // the card; a group needs two of her contacts; a big one (fifty) counts
-// for the phone book. Her own word for a group goes before its title.
+// for the phone book. Her own word for a group goes before its title. The
+// last active group comes first (owner 2026-11-29), one without a known
+// message last.
 func TestTelefonbuchVorschlaege(t *testing.T) {
 	tab, ks := telefonbuchNetz()
 	n := neuesNetz(tab, map[string]string{"privat/v": verbergenAus}, nil, time.UTC, nil)
 	n.verstorben = map[string]time.Time{"privat/o": time.Now()}
 	n.totMarken()
 	got := telefonbuchVorschlaege(ks, n.telefonbuchSicht())
-	if g := gruppenZeilen(got); !slices.Equal(g, []string{"Fußball E2(regel)=Lena Berg,Thomas Müller", "Kita Sonnenschein(regel)=Lena Berg,Paul via Lena", "Klasse 3b(regel)=Klaus Klasse,Kurt Klasse"}) {
+	if g := gruppenZeilen(got); !slices.Equal(g, []string{"Kita Sonnenschein(regel)=Lena Berg,Paul via Lena", "Fußball E2(regel)=Lena Berg,Thomas Müller", "Klasse 3b(regel)=Klaus Klasse,Kurt Klasse"}) {
 		t.Fatalf("groups: %q", g)
 	}
-	z := got.Gruppen[1].Mitglieder[0]
+	if !got.Gruppen[0].Zuletzt.Equal(time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)) || !got.Gruppen[2].Zuletzt.IsZero() {
+		t.Fatalf("the last message: %v %v", got.Gruppen[0].Zuletzt, got.Gruppen[2].Zuletzt)
+	}
+	z := got.Gruppen[0].Mitglieder[0]
 	if z.Zeile != (telefonZeile{UID: "l", Name: "Lena Berg", Art: telGruppe, Vorher: "", Nachher: "Kita Sonnenschein"}) || !strings.Contains(z.Weil, "„🌞 Kita Sonnenschein 2023/24 🌞“") {
 		t.Fatalf("a line: %+v", z)
 	}

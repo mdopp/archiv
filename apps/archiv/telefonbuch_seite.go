@@ -21,8 +21,8 @@ import (
 
 // The Telefonbuch tab (owner 2026-11-29, „Fürs Telefonbuch“): the
 // suggestions of telefonbuch_vorschlag.go in three folded sections —
-// Gruppen, Kennengelernt über, Zusatz — each a plain form (no script
-// needed; the page's script sends it in the background). Only the
+// Gruppen, Kennengelernt über, Zusatz — in one plain form (no script
+// needed; telSkript counts the ticks and sends them in one request). Only the
 // person's tap in her own open archive sends anything (owner 2026-11-10:
 // the tap is her consent): the lines go server to server to Homes' own
 // port (ARCHIV_HOMES_INTERN, never the browser, never Caddy), signed with
@@ -58,13 +58,16 @@ const (
 	saysTelefonbuchHalb    = "Das Archiv wurde abgeschlossen, bevor alles übertragen war: Der Rest ist nicht übertragen."
 	saysTelefonbuchZurueck = "Zurückgenommen · dein Telefon macht es rückgängig"
 	saysTelefonbuchVorbei  = "Das ist schon erledigt."
+	saysTelefonbuchNichts  = "Nichts ausgewählt: Hak an, was auf dein Telefon soll."
+
+	saysTelefonbuchNichtGefunden = "Keine Gruppe und kein Kontakt passt zu deiner Suche."
 )
 
 // telefonbuchPaket is how many lines go in one packet (homes uebernahme.TelefonbuchZeilen).
 var telefonbuchPaket = 200
 
 var telefonbuchMeldungen = map[string]string{"homes": saysTelefonbuchHomes, "weg": saysTelefonbuchWeg, "zeit": saysTelefonbuchZeit,
-	"zurueck": saysTelefonbuchZurueck, "vorbei": saysTelefonbuchVorbei}
+	"zurueck": saysTelefonbuchZurueck, "vorbei": saysTelefonbuchVorbei, "nichts": saysTelefonbuchNichts}
 
 // Homes' stands of a line, in German for its row.
 var telStandText = map[string]string{
@@ -161,10 +164,17 @@ func (w *Web) telefonbuchZeile(b *strings.Builder) {
 	}
 }
 
-// telefonbuchTab is the tab: the three sections, what she decided folded, the toast.
+// telefonbuchTab is the tab (owner 2026-11-29, after using it: „suchen
+// nach Personen oder Gruppennamen … Mitglieder nur in den Details …
+// schnell an/abwählen“): one search over group and member names, the
+// three sections in one form whose ticks cost nothing (telSkript counts
+// them in the browser) and one bar that sends them at once; groups by
+// their last message, those quiet for telAltMonate folded at the end;
+// what she decided folded, the toast.
 func (w *Web) telefonbuchTab(b *strings.Builder, r *http.Request) {
 	innen := w.P.Telefonbuch
 	t, es, ok := w.telefonbuchStand(innen)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	switch {
 	case !telefonbuchFrei(innen):
 		fmt.Fprintf(b, `<p class=ruhig><span class="punkt grau"></span>%s</p>`, esc(saysTelefonbuchFrei))
@@ -175,87 +185,183 @@ func (w *Web) telefonbuchTab(b *strings.Builder, r *http.Request) {
 	case t.Zahl() == 0:
 		fmt.Fprintf(b, `<div class=gut><span class=punkt></span><p>%s</p></div>`, esc(saysTelefonbuchLeer))
 	default:
-		fmt.Fprintf(b, `<p class=k>%s</p>`, esc(saysTelefonbuchWozu))
+		fmt.Fprintf(b, `<p class=k>%s</p><form method=get action="/tresor" role=search id=tb-suche><input type=hidden name=tab value=telefonbuch><input type=search name=q id=tb-q value="%s" aria-label="Gruppe oder Person suchen" placeholder="Gruppe oder Person suchen …" autocomplete=off><button>Suchen</button></form>`,
+			esc(saysTelefonbuchWozu), esc(q))
+		fmt.Fprintf(b, `<form method=post action="%s" id=tb-wahl><input type=hidden name=q value="%s">`, telefonbuchPfad, esc(q))
+		treffer := telGruppenAbschnitt(b, t.Gruppen, es, q, w.jetzt().AddDate(0, -telAltMonate, 0))
+		treffer += telUeberAbschnitt(b, t.Ueber, es, q)
+		treffer += telZusatzAbschnitt(b, t.Zusatz, es, q)
+		fmt.Fprintf(b, `<p class=ruhig id=tb-nichts%s>%s</p>`, map[bool]string{true: " hidden"}[treffer > 0], esc(saysTelefonbuchNichtGefunden))
+		b.WriteString(`<div class=tb-leiste><span class=tb-zahl aria-live=polite>Hak an, was auf dein Telefon soll.</span><span class=knoepfe>` + telNeinKn + telNehmen + `</span></div></form>`)
 	}
-	telGruppenAbschnitt(b, t.Gruppen, es)
-	telUeberAbschnitt(b, t.Ueber, es)
-	telZusatzAbschnitt(b, t.Zusatz, es)
 	telErledigt(b, es)
 	b.WriteString(telToast(es, r.URL.Query().Get("getan"), r.URL.Query().Get("m")))
 }
 
-// telFormKopf opens a form of the tab.
-func telFormKopf(b *strings.Builder) {
-	fmt.Fprintf(b, `<form method=post action="%s" class="sofort knoepfe">`, telefonbuchPfad)
-}
+// telAltMonate: a group without a message for so long is folded under „Ältere Gruppen“.
+const telAltMonate = 24
 
 const (
 	telNehmen = `<button name=tu value=nehmen data-laeuft="Überträgt …">Übernehmen</button>`
 	telNeinKn = `<button name=tu value=nein class=leise data-laeuft="Merkt es …">Nein</button>`
 )
 
+// telSuch is what the search compares a row by: its texts, klar.
+func telSuch(teile ...string) string {
+	for i, t := range teile {
+		teile[i] = klar(t)
+	}
+	return strings.Join(teile, " ")
+}
+
+// telTrifft: every word of q is in such (q without a word: all are).
+func telTrifft(q, such string) bool {
+	for _, w := range strings.Fields(q) {
+		if !strings.Contains(such, klar(w)) {
+			return false
+		}
+	}
+	return true
+}
+
+// telVerborgen is a row's hidden attribute when the search does not show it.
+func telVerborgen(zeigen bool) string { return map[bool]string{false: " hidden"}[zeigen] }
+
 // telStand is a row's note of a try Homes did not take.
 func telStand(es map[string]telEntscheid, v telVorschlag) string {
 	if e, da := es[v.id()]; da && e.Was == telVersucht {
-		return `<span class="k fehler">` + esc(cmp.Or(telStandText[e.Stand], "nicht übertragen")) + `</span>`
+		return `<span class="k fehler tb-stand">` + esc(cmp.Or(telStandText[e.Stand], "nicht übertragen")) + `</span>`
 	}
 	return ""
 }
 
-func telGruppenAbschnitt(b *strings.Builder, gs []telGruppenVorschlag, es map[string]telEntscheid) {
-	if len(gs) == 0 {
-		return
+// telZuletzt is „zuletzt aktiv: März 2024“; "" for a group without a known message.
+func telZuletzt(t time.Time) string {
+	if t.IsZero() {
+		return ""
 	}
-	fmt.Fprintf(b, `<details class=karte id=tb-gruppen open><summary>Gruppen (%d)</summary>`, len(gs))
-	if len(gs) > 1 {
-		telFormKopf(b)
-		fmt.Fprintf(b, `<button name=tu value=alle data-laeuft="Überträgt …">Alle Gruppen übernehmen (%d)</button></form>`, len(gs))
-	}
-	b.WriteString(`<ul>`)
-	for _, g := range gs {
-		quelle := map[string]string{quelleEigen: "dein Name für die Gruppe", quelleModell: "Vorschlag des Modells deiner Box", quelleRegel: "aus dem Gruppennamen"}[g.Quelle]
-		fmt.Fprintf(b, `<li><p><b>%s</b> · %s</p><p class=k>„%s“ · %s</p>`, esc(g.Name), esc(anzahl(len(g.Mitglieder), "deiner Kontakte", "deiner Kontakte")), esc(g.Titel), esc(quelle))
-		telFormKopf(b)
-		fmt.Fprintf(b, `<input type=hidden name=gruppe value="%s"><div class=chips>`, esc(klar(g.Name)))
-		for _, m := range g.Mitglieder {
-			fmt.Fprintf(b, `<label class=chip><input type=checkbox name=id value="%s" checked>%s ✕</label>%s`, esc(m.id()), esc(m.Zeile.Name), telStand(es, m))
-		}
-		b.WriteString(`</div>` + telNehmen + telNeinKn + `</form></li>`)
-	}
-	b.WriteString(`</ul></details>`)
+	return " · zuletzt aktiv: " + monate[t.Month()-1] + " " + fmt.Sprint(t.Year())
 }
 
-func telUeberAbschnitt(b *strings.Builder, us []telVorschlag, es map[string]telEntscheid) {
+// telGruppenAbschnitt are the groups, the last active first, those
+// before alt folded (open when the search finds one there); answers how
+// many the search shows.
+func telGruppenAbschnitt(b *strings.Builder, gs []telGruppenVorschlag, es map[string]telEntscheid, q string, alt time.Time) (treffer int) {
+	if len(gs) == 0 {
+		return 0
+	}
+	fmt.Fprintf(b, `<details class=karte id=tb-gruppen open><summary>Gruppen (%d)</summary><p class="knoepfe nur-skript"><button type=button class=leise data-alle=1>Alle Gruppen auswählen</button><button type=button class=leise data-alle=0>Keine</button></p><ul>`, len(gs))
+	neu := slices.IndexFunc(gs, func(g telGruppenVorschlag) bool { return !g.Zuletzt.After(alt) })
+	if neu < 0 {
+		neu = len(gs)
+	}
+	for i, g := range gs {
+		if i == neu {
+			offen := q != "" && slices.ContainsFunc(gs[neu:], func(g telGruppenVorschlag) bool { z, _ := telGruppeTreffer(g, q); return z })
+			fmt.Fprintf(b, `</ul><details id=tb-alt%s><summary>Ältere Gruppen (%d)</summary><ul>`, map[bool]string{true: " open"}[offen], len(gs)-neu)
+		}
+		if telGruppeZeile(b, g, es, q) {
+			treffer++
+		}
+	}
+	if neu < len(gs) {
+		b.WriteString(`</ul></details>`)
+	}
+	b.WriteString(`</ul></details>`)
+	return treffer
+}
+
+// telGruppeTreffer: the search shows g, by its name or title, or by the
+// members it names (mit).
+func telGruppeTreffer(g telGruppenVorschlag, q string) (zeigen bool, mit []string) {
+	if telTrifft(q, telSuch(g.Name, g.Titel)) {
+		return true, nil
+	}
+	for _, m := range g.Mitglieder {
+		if telTrifft(q, klar(m.Zeile.Name)) {
+			mit = append(mit, m.Zeile.Name)
+		}
+	}
+	return len(mit) > 0, mit
+}
+
+// telGruppeZeile is one group: its tick, name, how many of hers, its last
+// message; its members, each ticked, only in its details. A search for a
+// person shows the group with her named („mit Lena Berg“); false when the
+// search hides it.
+func telGruppeZeile(b *strings.Builder, g telGruppenVorschlag, es map[string]telEntscheid, q string) bool {
+	quelle := map[string]string{quelleEigen: "dein Name für die Gruppe", quelleModell: "Vorschlag des Modells deiner Box", quelleRegel: "aus dem Gruppennamen"}[g.Quelle]
+	zeigen, mit := telGruppeTreffer(g, q)
+	mitText := ""
+	for i, m := range mit {
+		mitText += map[bool]string{true: "mit ", false: ", "}[i == 0] + `<mark>` + esc(m) + `</mark>`
+	}
+	fmt.Fprintf(b, `<li class=tb-reihe data-reihe data-such="%s"%s><input type=checkbox name=gruppe value="%s" aria-label="%s"><details><summary><b>%s</b><span class=k>%s%s</span><span class="k tb-mit"%s>%s</span></summary><p class=k>„%s“ · %s</p><div class=chips>`,
+		esc(telSuch(g.Name, g.Titel)), telVerborgen(zeigen), esc(klar(g.Name)), esc(g.Name+" auswählen"), esc(g.Name), esc(anzahl(len(g.Mitglieder), "deiner Kontakte", "deiner Kontakte")), esc(telZuletzt(g.Zuletzt)),
+		telVerborgen(len(mit) > 0), mitText, esc(g.Titel), esc(quelle))
+	for _, m := range g.Mitglieder {
+		klasse := map[bool]string{true: "chip treffer", false: "chip"}[slices.Contains(mit, m.Zeile.Name)]
+		fmt.Fprintf(b, `<label class="%s" data-wer="%s"><input type=checkbox name=id value="%s" checked>%s%s</label>`, klasse, esc(m.Zeile.Name), esc(m.id()), esc(m.Zeile.Name), telStand(es, m))
+	}
+	b.WriteString(`</div></details></li>`)
+	return zeigen
+}
+
+// telHaken is a line's tick with its text.
+func telHaken(b *strings.Builder, v telVorschlag, es map[string]telEntscheid, text string) {
+	fmt.Fprintf(b, `<label class=tb-haken><input type=checkbox name=id value="%s"><span>%s<span class=k>%s</span>%s</span></label>`, esc(v.id()), esc(text), esc(v.Weil), telStand(es, v))
+}
+
+func telUeberAbschnitt(b *strings.Builder, us []telVorschlag, es map[string]telEntscheid, q string) (treffer int) {
 	if len(us) == 0 {
-		return
+		return 0
 	}
 	fmt.Fprintf(b, `<details class=karte id=tb-ueber open><summary>Kennengelernt über (%d)</summary><ul>`, len(us))
 	for _, u := range us {
-		fmt.Fprintf(b, `<li class=tu><div>%s<span class=k>%s</span>%s</div>`, esc(u.Zeile.Name+" – kennengelernt über "+u.Zeile.Nachher+"?"), esc(u.Weil), telStand(es, u))
-		telFormKopf(b)
-		fmt.Fprintf(b, `<input type=hidden name=id value="%s">%s%s</form></li>`, esc(u.id()), telNehmen, telNeinKn)
+		such := telSuch(u.Zeile.Name, u.Zeile.Nachher)
+		if telTrifft(q, such) {
+			treffer++
+		}
+		fmt.Fprintf(b, `<li class=tb-reihe data-reihe data-such="%s"%s>`, esc(such), telVerborgen(telTrifft(q, such)))
+		telHaken(b, u, es, u.Zeile.Name+" – kennengelernt über "+u.Zeile.Nachher+"?")
+		b.WriteString(`</li>`)
 	}
 	b.WriteString(`</ul></details>`)
+	return treffer
 }
 
 var zahlWort = map[int]string{2: "Zwei", 3: "Drei", 4: "Vier", 5: "Fünf"}
 
-func telZusatzAbschnitt(b *strings.Builder, vs []telVettern, es map[string]telEntscheid) {
+func telZusatzAbschnitt(b *strings.Builder, vs []telVettern, es map[string]telEntscheid, q string) (treffer int) {
 	if len(vs) == 0 {
-		return
+		return 0
 	}
 	fmt.Fprintf(b, `<details class=karte id=tb-zusatz open><summary>Zusatz (%d)</summary><ul>`, len(vs))
 	for _, v := range vs {
-		wie := cmp.Or(zahlWort[len(v.Zeilen)], fmt.Sprint(len(v.Zeilen)))
-		fmt.Fprintf(b, `<li><p><b>%s</b></p>`, esc(wie+" "+v.Vorname+":"))
-		telFormKopf(b)
+		teile := []string{v.Vorname}
 		for _, z := range v.Zeilen {
-			fmt.Fprintf(b, `<input type=hidden name=id value="%s"><label class=tu><span>%s<span class=k>%s</span>%s</span><input name="z.%s" value="%s" maxlength=%d aria-label="Zusatz für %s"></label><button name=nein value="%s" class=leise data-laeuft="Merkt es …">Nein</button>`,
-				esc(z.id()), esc(z.Zeile.Name), esc(z.Weil), telStand(es, z), esc(z.id()), esc(z.Zeile.Nachher), zusatzMax, esc(z.Zeile.Name), esc(z.id()))
+			teile = append(teile, z.Zeile.Name, z.Zeile.Nachher)
 		}
-		b.WriteString(telNehmen + `</form></li>`)
+		such := telSuch(teile...)
+		if telTrifft(q, such) {
+			treffer++
+		}
+		wie := cmp.Or(zahlWort[len(v.Zeilen)], fmt.Sprint(len(v.Zeilen)))
+		fmt.Fprintf(b, `<li data-such="%s"%s><p class=tb-kopf><b>%s</b></p>`, esc(such), telVerborgen(telTrifft(q, such)), esc(wie+" "+v.Vorname+":"))
+		for _, z := range v.Zeilen {
+			b.WriteString(`<div class=tb-reihe data-reihe>`)
+			telHaken(b, z, es, z.Zeile.Name)
+			fmt.Fprintf(b, `<input name="z.%s" value="%s" maxlength=%d aria-label="Zusatz für %s"></div>`, esc(z.id()), esc(z.Zeile.Nachher), zusatzMax, esc(z.Zeile.Name))
+		}
+		b.WriteString(`</li>`)
 	}
 	b.WriteString(`</ul></details>`)
+	return treffer
+}
+
+// telFormKopf opens a form of what she decided (Rückgängig, Vergessen).
+func telFormKopf(b *strings.Builder) {
+	fmt.Fprintf(b, `<form method=post action="%s" class="sofort knoepfe">`, telefonbuchPfad)
 }
 
 // telSatz is a decided line as one sentence: „Lena Berg: Gruppe „Kita““.
@@ -299,8 +405,9 @@ func telErledigt(b *strings.Builder, es map[string]telEntscheid) {
 	b.WriteString(`</ul></details>`)
 }
 
-// telToast says how the tap getan ended (m: a sentence of telefonbuchMeldungen).
-func telToast(es map[string]telEntscheid, getan, m string) string {
+// telMeldung says how the tap getan ended (m: a sentence of
+// telefonbuchMeldungen), the ids it took or refused, and whether any.
+func telMeldung(es map[string]telEntscheid, getan, m string) (string, []string, bool) {
 	var teile, ids []string
 	zahl, nein, gruppen := 0, 0, map[string]bool{}
 	stand := map[string]int{}
@@ -337,43 +444,51 @@ func telToast(es map[string]telEntscheid, getan, m string) string {
 		teile = append(teile, satz+" · dein Telefon trägt es ein")
 	}
 	if nein > 0 {
-		teile = append(teile, "gemerkt, kommt nicht wieder")
+		teile = append(teile, anzahl(nein, "abgelehnt", "abgelehnt")+" · gemerkt, kommt nicht wieder")
 	}
 	for _, s := range slices.Sorted(maps.Keys(stand)) {
 		teile = append(teile, fmt.Sprintf("%d %s", stand[s], s))
 	}
-	if len(teile) == 0 {
+	return strings.Join(teile, " · "), ids, zahl > 0
+}
+
+// telToast is the page's toast of the tap getan, with Rückgängig.
+func telToast(es map[string]telEntscheid, getan, m string) string {
+	satz, ids, genommen := telMeldung(es, getan, m)
+	if satz == "" {
 		return ""
 	}
 	zeichen, rolle := "✓ ", "status"
-	if zahl+nein == 0 {
+	if len(ids) == 0 {
 		zeichen, rolle = "", "alert"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<div class=toast role=%s><span>%s%s</span>`, rolle, zeichen, esc(strings.Join(teile, " · ")))
+	fmt.Fprintf(&b, `<div class=toast role=%s><span>%s%s</span>`, rolle, zeichen, esc(satz))
 	if len(ids) > 0 {
 		telFormKopf(&b)
 		for _, id := range ids {
 			fmt.Fprintf(&b, `<input type=hidden name=id value="%s">`, esc(id))
 		}
-		tu := map[bool]string{true: "zurueck", false: "vergessen"}[zahl > 0]
+		tu := map[bool]string{true: "zurueck", false: "vergessen"}[genommen]
 		fmt.Fprintf(&b, `<button name=tu value=%s class=leise data-laeuft="Nimmt zurück …">Rückgängig</button></form>`, tu)
 	}
 	return b.String() + `</div>`
 }
 
-// telefonbuchPost is a tap of the tab: Übernehmen (one group's ticked
-// members, an Über, a first name's Zusätze, „Alle Gruppen“), Nein,
-// Rückgängig, Vergessen. Closed or not granted: nothing is read or sent.
+// telefonbuchPost is the bar's Übernehmen or Nein (the ticked groups'
+// ticked members, the ticked Über and Zusätze: all in one go), or a row's
+// Rückgängig or Vergessen. Closed or not granted: nothing is read or
+// sent. The tab's script asks for JSON (telAntwort) and marks the rows in
+// place; without it the browser follows to the tab and its toast.
 func (w *Web) telefonbuchPost(rw http.ResponseWriter, r *http.Request) {
 	innen := w.P.Telefonbuch
 	if w.Tresor.Stand().Zustand != Offen {
-		w.antwort(rw, r, http.StatusLocked, "", saysTelefonbuchZu)
+		w.telAbbruch(rw, r, http.StatusLocked, saysTelefonbuchZu)
 		return
 	}
 	t, es, ok := w.telefonbuchStand(innen)
 	if !ok || !innen.darf(tresor.Beziehungen, tresor.Schreiben) { // what she decides must be kept, or it would come back
-		w.antwort(rw, r, http.StatusForbidden, "", saysTelefonbuchFrei)
+		w.telAbbruch(rw, r, http.StatusForbidden, saysTelefonbuchFrei)
 		return
 	}
 	r.ParseForm()
@@ -383,55 +498,125 @@ func (w *Web) telefonbuchPost(rw http.ResponseWriter, r *http.Request) {
 		offen[v.id()] = v
 	}
 	gewaehlt := r.PostForm["id"]
-	switch tu := r.PostFormValue("tu"); {
-	case r.PostFormValue("nein") != "":
-		telMerken(es, offen, []string{r.PostFormValue("nein")}, telNein, tap, w.jetzt())
-	case tu == "nein":
-		telMerken(es, offen, telDerGruppe(t, r.PostFormValue("gruppe"), gewaehlt), telNein, tap, w.jetzt())
-	case tu == "vergessen":
+	switch tu := r.PostFormValue("tu"); tu {
+	case "vergessen":
 		for _, id := range gewaehlt {
 			delete(es, id)
 		}
-	case tu == "zurueck":
+	case "zurueck":
 		m = w.telZurueck(r.Context(), innen, es, gewaehlt, tap)
-	case tu == "nehmen" || tu == "alle":
-		if tu == "alle" {
-			gewaehlt = nil
-			for _, g := range t.Gruppen {
-				for _, v := range g.Mitglieder {
-					gewaehlt = append(gewaehlt, v.id())
-				}
-			}
-		} else if g := r.PostFormValue("gruppe"); g != "" { // the members she untied are a no
-			telMerken(es, offen, slices.DeleteFunc(telDerGruppe(t, g, nil), func(id string) bool { return slices.Contains(gewaehlt, id) }), telNein, tap, w.jetzt())
+	case "nehmen", "nein":
+		ids, ohne := telAuswahl(t, r.PostForm["gruppe"], gewaehlt)
+		switch {
+		case len(ids) == 0:
+			m = "nichts"
+		case tu == "nein":
+			telMerken(es, offen, ids, telNein, tap, w.jetzt())
+		default:
+			telMerken(es, offen, ohne, telNein, tap, w.jetzt()) // the members she untied in a group she took are a no
+			m = w.telNehmen(r.Context(), innen, es, offen, ids, r.PostForm, tap)
 		}
-		m = w.telNehmen(r.Context(), innen, es, offen, gewaehlt, r.PostForm, tap)
+		gewaehlt = append(ids, ohne...)
 	}
 	if err := innen.jsonSchreiben(fachTelefonbuch, es); err != nil && !innen.auf() {
-		w.antwort(rw, r, http.StatusLocked, "", saysTelefonbuchHalb)
+		w.telAbbruch(rw, r, http.StatusLocked, saysTelefonbuchHalb)
 		return
 	} else if err != nil {
 		log.Printf("archiv: Fürs Telefonbuch: nicht gespeichert: %v", err)
-		w.antwort(rw, r, http.StatusInternalServerError, "", saysUmfeldSpeichern)
+		w.telAbbruch(rw, r, http.StatusInternalServerError, saysUmfeldSpeichern)
 		return
 	}
 	if w.Geaendert != nil {
 		w.Geaendert() // the count for Homes
 	}
-	http.Redirect(rw, r, telefonbuchTabPfad+"&"+url.Values{"getan": {tap}, "m": {m}}.Encode(), http.StatusSeeOther)
+	if telWillJSON(r) {
+		telAntworten(rw, http.StatusOK, telAntwortVon(es, gewaehlt, tap, m))
+		return
+	}
+	http.Redirect(rw, r, telefonbuchTabPfad+"&"+url.Values{"getan": {tap}, "m": {m}, "q": {r.PostFormValue("q")}}.Encode(), http.StatusSeeOther)
 }
 
-// telDerGruppe are the ids of the group named g (klar) and of gewaehlt.
-func telDerGruppe(t telefonVorschlaege, g string, gewaehlt []string) []string {
-	ids := slices.Clone(gewaehlt)
-	for _, gr := range t.Gruppen {
-		for _, v := range gr.Mitglieder {
-			if g != "" && klar(gr.Name) == g {
-				ids = append(ids, v.id())
+// telAuswahl are the lines she ticked: the ticked members of each ticked
+// group (gruppen, klar), the ticked Über and Zusätze; ohne the members of
+// a ticked group she untied.
+func telAuswahl(t telefonVorschlaege, gruppen, ids []string) (gewaehlt, ohne []string) {
+	an, inGruppe := map[string]bool{}, map[string]bool{}
+	for _, id := range ids {
+		an[id] = true
+	}
+	for _, g := range t.Gruppen {
+		dabei := slices.Contains(gruppen, klar(g.Name))
+		for _, v := range g.Mitglieder {
+			inGruppe[v.id()] = true
+			switch {
+			case dabei && an[v.id()]:
+				gewaehlt = append(gewaehlt, v.id())
+			case dabei:
+				ohne = append(ohne, v.id())
 			}
 		}
 	}
-	return ids
+	for _, id := range ids {
+		if !inGruppe[id] && !slices.Contains(gewaehlt, id) {
+			gewaehlt = append(gewaehlt, id)
+		}
+	}
+	return gewaehlt, ohne
+}
+
+// telAntwort is the tap's end for the tab's script: the bar's sentence
+// and each line's state — genommen, nein, versucht (Text says why) or
+// offen (a suggestion again).
+type telAntwort struct {
+	Meldung string                    `json:"meldung"`
+	Fehler  bool                      `json:"fehler,omitempty"`
+	Zeilen  map[string]telZeilenStand `json:"zeilen,omitempty"`
+}
+
+type telZeilenStand struct {
+	Was  string `json:"was"`
+	Text string `json:"text,omitempty"`
+}
+
+// telAntwortVon is how the tap ended for the lines ids.
+func telAntwortVon(es map[string]telEntscheid, ids []string, tap, m string) telAntwort {
+	satz, _, _ := telMeldung(es, tap, m)
+	a := telAntwort{Meldung: satz, Zeilen: map[string]telZeilenStand{}, Fehler: m != "" && m != "zurueck"}
+	for _, id := range ids {
+		e, da := es[id]
+		switch {
+		case !da:
+			a.Zeilen[id] = telZeilenStand{Was: "offen"}
+		case e.Tap != tap:
+		case e.Was == telVersucht:
+			a.Zeilen[id], a.Fehler = telZeilenStand{Was: e.Was, Text: cmp.Or(telStandText[e.Stand], "nicht übertragen")}, true
+		case e.Zurueck != "":
+			a.Zeilen[id], a.Fehler = telZeilenStand{Was: e.Was, Text: "nicht zurückgenommen: " + telStandText[e.Zurueck]}, true
+		default:
+			a.Zeilen[id] = telZeilenStand{Was: e.Was, Text: map[string]string{telGenommen: "übernommen", telNein: "abgelehnt"}[e.Was]}
+		}
+	}
+	return a
+}
+
+// telWillJSON: the tab's script sent the tap and reads the answer itself.
+func telWillJSON(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Accept"), "application/json")
+}
+
+func telAntworten(rw http.ResponseWriter, code int, a telAntwort) {
+	rw.Header().Set("Content-Type", "application/json; charset=utf-8")
+	rw.WriteHeader(code)
+	json.NewEncoder(rw).Encode(a)
+}
+
+// telAbbruch says why nothing (more) was done: to the script as JSON, else as the page.
+func (w *Web) telAbbruch(rw http.ResponseWriter, r *http.Request, code int, satz string) {
+	if telWillJSON(r) {
+		telAntworten(rw, code, telAntwort{Meldung: satz, Fehler: true})
+		return
+	}
+	w.antwort(rw, r, code, "", satz)
 }
 
 // telMerken keeps the open suggestions ids as was.
@@ -578,3 +763,66 @@ func zufallHex() string {
 	rand.Read(b)
 	return hex.EncodeToString(b)
 }
+
+// telSkript is the tab's (owner 2026-11-29: „schnell an/abwählen“): a
+// tick only counts, in the browser („12 ausgewählt“); a group's tick
+// takes its members (ticked in its details), a member ticked ticks its
+// group; typing a Zusatz ticks it. The search filters the rows as she
+// types, by group and member name (klar, as telTrifft), names the
+// members it found („mit Lena Berg“) and opens „Ältere Gruppen“ when it
+// finds one there; „Alle Gruppen auswählen“ and „Keine“ take the groups
+// she sees. Übernehmen and Nein send every tick in one request and mark
+// each row with its end, a row's Rückgängig sends its lines back; no
+// answer in 30 s is said on the bar. Without script the search is a GET
+// (?q=) and the bar a plain form.
+const telSkript = `<script>
+document.documentElement.classList.add('js');
+(function(){
+function klar(s){s=s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/&/g,'und');try{s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')}catch(e){}return s.replace(/[^\p{L}\p{N}]/gu,'')}
+function form(){return document.getElementById('tb-wahl')}
+function alle(el,sel){return [].slice.call(el.querySelectorAll(sel))}
+function frei(r){return alle(r,'input[name=id]').filter(function(i){return !i.disabled})}
+function gruppeVon(i){var r=i.closest('[data-reihe]');return r&&r.querySelector('input[name=gruppe]')}
+function stimmt(g){var ms=frei(g.closest('[data-reihe]')),an=ms.filter(function(i){return i.checked}).length;g.disabled=!ms.length;if(!ms.length)g.checked=false;g.indeterminate=g.checked&&an>0&&an<ms.length}
+function zaehlen(satz,fehler){var f=form();if(!f)return;var n=alle(f,'input[name=id]').filter(function(i){var g=gruppeVon(i);return i.checked&&!i.disabled&&(!g||g.checked)}).length,z=f.querySelector('.tb-zahl');
+z.textContent=satz||(n?n+' ausgewählt':'Hak an, was auf dein Telefon soll.');z.classList.toggle('fehler',!!fehler);alle(f,'.tb-leiste button').forEach(function(b){b.disabled=!n||!!f.dataset.laeuft})}
+function reihe(r){var ls=alle(r,'input[name=id]'),ids=ls.filter(function(i){return i.dataset.was}).map(function(i){return i.value}),g=r.querySelector('input[name=gruppe]'),b=r.querySelector('.tb-zurueck'),e=r.querySelector('.tb-ergebnis');
+if(g){stimmt(g);var n={genommen:0,nein:0,versucht:0};ls.forEach(function(i){var w=i.dataset.was||(i.closest('label').querySelector('.tb-stand.fehler')?'versucht':'');if(w)n[w]++});
+var t=[n.genommen&&n.genommen+' übernommen',n.nein&&n.nein+' abgelehnt',n.versucht&&n.versucht+' nicht übertragen'].filter(Boolean).join(' · ');
+if(!e){e=document.createElement('span');e.className='k tb-ergebnis';r.insertBefore(e,b)}e.textContent=t;e.classList.toggle('fehler',n.versucht>0)}
+if(ids.length&&!b){b=document.createElement('button');b.type='button';b.className='leise tb-zurueck';b.textContent='Rückgängig';r.appendChild(b)}
+if(b){if(ids.length)b.dataset.ids=ids.join('\n');else b.remove()}r.classList.toggle('fertig',ls.every(function(i){return i.disabled}))}
+function zeigen(f,a){var by={},rs=[];alle(f,'input[name=id]').forEach(function(i){by[i.value]=i});
+Object.keys(a.zeilen||{}).forEach(function(id){var i=by[id],z=a.zeilen[id];if(!i)return;var l=i.closest('label'),s=l.querySelector('.tb-stand'),fertig=z.was==='genommen'||z.was==='nein';
+if(!s){s=document.createElement('span');s.className='k tb-stand';l.appendChild(s)}s.textContent=z.text||'';s.classList.toggle('fehler',z.was==='versucht'||(fertig&&(z.text||'').indexOf('nicht')===0));
+i.disabled=fertig;i.dataset.was=fertig?z.was:'';l.classList.toggle('fertig',fertig);if(fertig||z.was==='offen')i.checked=z.was==='offen'&&!!gruppeVon(i);if(rs.indexOf(i.closest('[data-reihe]'))<0)rs.push(i.closest('[data-reihe]'))});
+rs.forEach(reihe);zaehlen(a.meldung,a.fehler)}
+function senden(body,b){var f=form(),alt=b.textContent,c=window.AbortController&&new AbortController(),uhr=setTimeout(function(){if(c)c.abort()},30000);
+f.dataset.laeuft=1;alle(f,'.tb-leiste button,.tb-zurueck').forEach(function(x){x.disabled=true});b.textContent=b.dataset.laeuft||'Nimmt zurück …';b.setAttribute('aria-busy','true');
+fetch(f.action,{method:'POST',body:body,credentials:'same-origin',headers:{'Accept':'application/json'},signal:c&&c.signal}).then(function(r){return r.json()}).then(function(a){delete f.dataset.laeuft;zeigen(f,a)},function(){delete f.dataset.laeuft;zaehlen('Keine Antwort von deinem Archiv. Lade die Seite neu, dann siehst du, was übernommen ist.',true)}).then(function(){clearTimeout(uhr);if(b.isConnected){b.textContent=alt;b.removeAttribute('aria-busy')}alle(f,'.tb-zurueck').forEach(function(x){x.disabled=false})})}
+function suchen(q){var ws=q.split(/\s+/).map(klar).filter(Boolean),zu=0,f=form();if(!f)return;
+alle(f,'[data-such]').forEach(function(el){var s=el.dataset.such,passt=ws.every(function(w){return s.indexOf(w)>=0}),mit=[];
+alle(el,'[data-wer]').forEach(function(m){var k=klar(m.dataset.wer),ja=!passt&&ws.every(function(w){return k.indexOf(w)>=0});if(ja)mit.push(m.dataset.wer);m.classList.toggle('treffer',ja)});
+el.hidden=!passt&&!mit.length;if(!el.hidden)zu++;var t=el.querySelector('.tb-mit');
+if(t){t.textContent='';mit.forEach(function(n,j){t.appendChild(document.createTextNode(j?', ':'mit '));var k=document.createElement('mark');k.textContent=n;t.appendChild(k)});t.hidden=!mit.length}});
+var alt=document.getElementById('tb-alt');if(alt&&ws.length&&alle(alt,'[data-such]').some(function(el){return !el.hidden}))alt.open=true;var n=document.getElementById('tb-nichts');if(n)n.hidden=zu>0}
+document.addEventListener('DOMContentLoaded',function(){var f=form();if(!f)return;alle(f,'input[name=gruppe]').forEach(stimmt);zaehlen()});
+document.addEventListener('change',function(e){var i=e.target,f=form();if(!f||!f.contains(i)||i.type!=='checkbox')return;var g=i.name==='gruppe'?i:gruppeVon(i);
+if(g&&i===g&&g.checked&&!frei(g.closest('[data-reihe]')).some(function(m){return m.checked}))frei(g.closest('[data-reihe]')).forEach(function(m){m.checked=true});
+if(g&&i!==g)g.checked=frei(g.closest('[data-reihe]')).some(function(m){return m.checked});if(g)stimmt(g);zaehlen()});
+document.addEventListener('input',function(e){var i=e.target;if(i.id==='tb-q')suchen(i.value);else if(i.name&&i.name.indexOf('z.')===0&&form()&&form().contains(i)){var h=i.closest('[data-reihe]').querySelector('input[name=id]');if(!h.disabled)h.checked=true;zaehlen()}});
+document.addEventListener('submit',function(e){var f=e.target,s=e.submitter;if(f.id==='tb-suche'&&window.fetch){e.preventDefault();suchen(document.getElementById('tb-q').value);return}
+if(f.id!=='tb-wahl'||f.dataset.ohne||!window.fetch||!window.URLSearchParams)return;e.preventDefault();if(f.dataset.laeuft)return;var d=new URLSearchParams(new FormData(f));if(s&&s.name)d.append(s.name,s.value);senden(d,s||f.querySelector('.tb-leiste button'))});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-alle],.tb-zurueck'),f=form();if(!b||!f||!f.contains(b))return;
+if(b.classList.contains('tb-zurueck')){var d=new URLSearchParams();d.append('tu','zurueck');b.dataset.ids.split('\n').forEach(function(i){d.append('id',i)});senden(d,b);return}
+alle(f,'input[name=gruppe]').forEach(function(g){if(g.disabled||g.closest('[hidden],details:not([open])'))return;g.checked=b.dataset.alle==='1';var ms=frei(g.closest('[data-reihe]'));if(g.checked&&!ms.some(function(m){return m.checked}))ms.forEach(function(m){m.checked=true});stimmt(g)});zaehlen()});
+})();
+</script>`
+
+// telCSS is the tab's look: a row with its tick, the bar at the bottom.
+const telCSS = `.js .nur-skript{display:flex}.nur-skript{display:none}.tb-alle{padding:0 14px}
+.tb-reihe{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:flex-start;padding:6px 14px;border-top:1px solid var(--line)}.tb-reihe>details{flex:1;min-width:0}.tb-reihe>details>summary{min-height:44px;cursor:pointer;padding:4px 0}.tb-reihe summary b,.tb-reihe summary .k{display:block}
+.tb-reihe>input[type=checkbox],.tb-haken>input{width:24px;height:24px;margin:10px 0;flex:none;accent-color:var(--accent)}.tb-haken{display:flex;gap:12px;align-items:flex-start;flex:1;min-height:44px}.tb-haken>span{padding:10px 0}.tb-haken .k{display:block}
+.tb-kopf{margin:10px 14px 0}.tb-reihe>input[name^="z."]{margin-left:36px}.tb-stand{display:block}.fertig{opacity:.6}.tb-ergebnis{align-self:center}.tb-zurueck{align-self:center}
+.chip.treffer{border-color:var(--accent)}mark{background:var(--accent-soft);color:inherit;border-radius:4px;padding:0 2px}#tb-alt>summary{padding:10px 14px;min-height:44px;cursor:pointer;color:var(--muted)}#tb-suche{display:flex;gap:8px;margin:0 0 12px}#tb-suche input{flex:1}
+.tb-leiste{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border:1px solid var(--edge);border-radius:14px}.tb-zahl.fehler{color:var(--danger)}`

@@ -130,14 +130,14 @@ func idVon(art, uid, nachher string) string { return art + "|" + uid + "|" + kla
 func TestTelefonbuchTab(t *testing.T) {
 	wt, homes := telBox(t, nil)
 	page := wt.rufe("GET", telefonbuchTabPfad, anna, nil).Body.String()
-	for _, want := range []string{`href="/tresor?tab=telefonbuch" aria-current=page>Telefonbuch`, "Alle Gruppen übernehmen (3)", "<b>Kita Sonnenschein</b> · 2 deiner Kontakte",
-		"„🌞 Kita Sonnenschein 2023/24 🌞“ · aus dem Gruppennamen", `name=id value="gruppe|l|kitasonnenschein" checked>Lena Berg ✕`,
+	for _, want := range []string{`href="/tresor?tab=telefonbuch" aria-current=page>Telefonbuch`, "Alle Gruppen auswählen", "<b>Kita Sonnenschein</b><span class=k>2 deiner Kontakte · zuletzt aktiv: Oktober 2026</span>",
+		"„🌞 Kita Sonnenschein 2023/24 🌞“ · aus dem Gruppennamen", `name=id value="gruppe|l|kitasonnenschein" checked>Lena Berg</label>`,
 		"Paul via Lena – kennengelernt über Lena Berg?", "Zwei Thomas:", `name="z.zusatz|t1|fussballe2" value="Fußball E2" maxlength=40`, saysTelefonbuchWozu} {
 		if !strings.Contains(page, esc(want)) && !strings.Contains(page, want) {
 			t.Fatalf("%q missing:\n%s", want, page)
 		}
 	}
-	for _, nie := range []string{"Hanna Haus", "Gerd Gone", "Anna Berg ✕", "Opa Karl", "Vera Versteckt", "0172"} {
+	for _, nie := range []string{"Hanna Haus", "Gerd Gone", "Anna Berg", "Opa Karl", "Vera Versteckt", "0172"} {
 		if strings.Contains(page, nie) {
 			t.Errorf("the tab shows %q", nie)
 		}
@@ -231,7 +231,7 @@ func TestTelefonbuchFehler(t *testing.T) {
 		return map[string]string{"t1": "geaendert", "l": "wartet"}[z.UID]
 	}
 	page := telPost(t, wt, url.Values{"tu": {"nehmen"}, "gruppe": {"fussballe2"}, "id": {idVon(telGruppe, "l", "Fußball E2"), idVon(telGruppe, "t1", "Fußball E2")}})
-	for _, want := range []string{"1 auf dem Telefon inzwischen geändert", "1 eine Änderung daran wartet schon auf dein Telefon", `<span class="k fehler">auf dem Telefon inzwischen geändert</span>`, "<b>Fußball E2</b>"} {
+	for _, want := range []string{"1 auf dem Telefon inzwischen geändert", "1 eine Änderung daran wartet schon auf dein Telefon", `<span class="k fehler tb-stand">auf dem Telefon inzwischen geändert</span>`, "<b>Fußball E2</b>"} {
 		if !strings.Contains(page, esc(want)) && !strings.Contains(page, want) {
 			t.Fatalf("%q missing:\n%s", want, page)
 		}
@@ -260,22 +260,24 @@ func TestTelefonbuchFehler(t *testing.T) {
 	homesFrist = 10 * time.Second
 }
 
-// „Alle Gruppen übernehmen“ goes in packets (here of two), each with a new
-// nonce; the vault locked after the first stops it there, and the toast
-// says the rest was not sent.
+// Übernehmen with more than a packet's lines (here two) goes in packets,
+// each with a new nonce; the vault locked after the first stops it
+// there, and the bar says the rest was not sent.
 func TestTelefonbuchAlle(t *testing.T) {
 	wt, homes := telBox(t, nil)
 	alt := telefonbuchPaket
 	telefonbuchPaket = 2
 	t.Cleanup(func() { telefonbuchPaket = alt })
 	homes.danach = func() { wt.tt.Abschliessen(context.Background(), "test") }
-	rec := wt.rufe("POST", telefonbuchPfad, anna, url.Values{"tu": {"alle"}})
-	if n := len(homes.genommen()); n != 1 || rec.Code != http.StatusLocked || !strings.Contains(rec.Body.String(), esc(saysTelefonbuchHalb)) {
+	rec := wt.rufe("POST", telefonbuchPfad, telJSON, telAlleGruppen(wt))
+	var a telAntwort
+	json.Unmarshal(rec.Body.Bytes(), &a)
+	if n := len(homes.genommen()); n != 1 || rec.Code != http.StatusLocked || a.Meldung != saysTelefonbuchHalb || !a.Fehler {
 		t.Fatalf("locked in the middle: %d packets, %d %s", n, rec.Code, rec.Body)
 	}
 
 	wt2, homes2 := telBox(t, nil)
-	telPost(t, wt2, url.Values{"tu": {"alle"}})
+	telPost(t, wt2, telAlleGruppen(wt2))
 	ps := homes2.genommen()
 	if len(ps) != 3 || ps[0].Nonce == ps[1].Nonce {
 		t.Fatalf("six lines in packets of two: %d", len(ps))
