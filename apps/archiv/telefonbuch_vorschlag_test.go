@@ -27,6 +27,7 @@ func TestGruppenNameRegel(t *testing.T) {
 		{"Müller, Meier", ""}, // a comma splits CATEGORIES
 		{"Firma", ""},
 		{"<b>Chor</b>", ""},
+		{"Chor\x07", ""}, // a control character: Homes refuses it, so no name
 		{strings.Repeat("Lang ", 9), ""},
 		{"Team 1:0", "Team 1:0"},
 	} {

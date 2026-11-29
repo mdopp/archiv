@@ -64,8 +64,15 @@ func gruppenNameRegel(titel string) string {
 
 // gruppeForm: g can be a contact group on the phone and in Homes (homes
 // haushalt.GruppeKorrektur): one line of at most gruppeNameMax characters,
-// no markup, no comma (CATEGORIES' separator), not Homes' „Firma“.
+// no control character, no markup, no comma (CATEGORIES' separator),
+// not Homes' „Firma“.
 func gruppeForm(g string) bool {
-	return g != "" && g == strings.Join(strings.Fields(g), " ") && len([]rune(g)) <= gruppeNameMax &&
-		!strings.ContainsAny(g, `<>",`) && !strings.EqualFold(g, "Firma")
+	return eineZeile(g) && len([]rune(g)) <= gruppeNameMax && !strings.Contains(g, ",") && !strings.EqualFold(g, "Firma")
+}
+
+// eineZeile: s is what Homes takes as a value (homes uebernahme gueltig):
+// not empty, one line without spaces at its ends or doubled, no control
+// character, no markup.
+func eineZeile(s string) bool {
+	return s != "" && s == strings.Join(strings.Fields(s), " ") && !strings.ContainsFunc(s, unicode.IsControl) && !strings.ContainsAny(s, `<>"`)
 }

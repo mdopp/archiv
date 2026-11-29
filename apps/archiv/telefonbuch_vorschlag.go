@@ -254,8 +254,7 @@ func vornameVon(k buchKarte) string {
 // zusatzForm: z can be a Zusatz (homes kontaktantwort.Zusatzform) that
 // says more than k's own names.
 func zusatzForm(z string, k buchKarte) bool {
-	return z != "" && z == strings.Join(strings.Fields(z), " ") && len([]rune(z)) <= zusatzMax && !strings.ContainsAny(z, `<>"`) &&
-		klar(z) != klar(k.family) && klar(z) != klar(vornameVon(k))
+	return eineZeile(z) && len([]rune(z)) <= zusatzMax && klar(z) != klar(k.family) && klar(z) != klar(vornameVon(k))
 }
 
 // zusatzVorschlaege: for each first name two or more of her own contacts
