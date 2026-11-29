@@ -59,4 +59,8 @@
 # program „Fürs Telefonbuch“, offered once; the count task for Homes; homesPosten shared with the
 # relations' post): apps/ at 27,863, the minimum; owner 2026-11-29 (Fürs Telefonbuch), approved
 # „Passt alles“ (+~1,500 for the feature).
-27864 apps
+# 28062: raised 2026-11-29 with „Fürs Telefonbuch“, step 3: group names by the box's model (+198:
+# gruppennamen.go — the request with titles and member counts only, the guard that lets the model
+# only take words away, umfeld/gruppennamen.json, the program's own run): apps/ at 28,061, the
+# minimum; owner 2026-11-29 (Fürs Telefonbuch), approved „Passt alles“ (+~1,500 for the feature).
+28062 apps

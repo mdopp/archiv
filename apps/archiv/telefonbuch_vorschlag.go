@@ -83,6 +83,7 @@ func (t telefonVorschlaege) Zahl() int { return len(t.Gruppen) + len(t.Ueber) + 
 type telefonbuchSicht struct {
 	gruppen []netzGespraech   // the titled group chats, the big ones too
 	eigen   map[string]string // conversation id → her own word for the group
+	modell  map[string]string // conversation id → the model's name for its title (gruppennamen.go)
 	nie     map[string]bool   // card keys never suggested: hers, a deceased's, a hidden one's
 }
 
@@ -111,10 +112,14 @@ func (n *Netz) telefonbuchSicht() telefonbuchSicht {
 }
 
 // gruppenName is the name a group is suggested under, and where it comes
-// from: her own word, else the cleaned title; "" none.
+// from: her own word, else the model's („“ when it said the title names
+// nothing), else the rule's; "" none.
 func (s telefonbuchSicht) gruppenName(g netzGespraech) (string, string) {
 	if e := s.eigen[g.ID]; e != "" {
 		return e, quelleEigen
+	}
+	if m, da := s.modell[g.ID]; da {
+		return m, map[bool]string{true: quelleModell}[m != ""]
 	}
 	if r := gruppenNameRegel(g.Titel); r != "" {
 		return r, quelleRegel
