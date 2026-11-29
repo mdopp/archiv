@@ -73,6 +73,6 @@
 # last message, „zuletzt aktiv“, „Ältere Gruppen“ folded; members only in a group's details; one form
 # whose ticks the page counts, one bar that sends them in one request and marks each row from a JSON
 # answer, Rückgängig on the row; the tab's script and look; telefonbuch_vorschlag.go the last message):
-# apps/ at 28,559, the minimum; owner 2026-11-29 (Telefonbuch: suchen, alt, schnell wählen) — the raise
-# to be OK'd in the PR.
+# apps/ at 28,559, the minimum; owner 2026-11-29 (Telefonbuch: suchen, alt, schnell wählen), owner approved
+# 2026-11-29 „Ja zur Obergrenze“.
 28560 apps
