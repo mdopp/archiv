@@ -52,6 +52,9 @@ const (
 	gespraechDirekt = "direkt"
 	gruppeMin       = 3  // a chat of two is no group
 	gruppeMax       = 30 // a bigger chat is a club, a class, a street
+	// telefonbuchMax: a chat up to this size is read for „Fürs Telefonbuch“
+	// only (owner 2026-11-29: a class's or a Kita's parents), never for the net
+	telefonbuchMax  = 80
 	fadenMin        = 2
 	fadenMax        = 10 // a mail to more is a circular
 	gespraechDeckel = 2.0
@@ -70,6 +73,7 @@ type netzGespraech struct {
 	Groesse     int       `json:"g"`
 	Nachrichten int       `json:"n"`
 	Zuletzt     time.Time `json:"z"`
+	Erste       time.Time `json:"e,omitzero"` // its first message; zero in a table read before
 	Wer         []string  `json:"w"`
 	// Sender: how many of its people wrote in it; 0 a table read before
 	// the archive asked (counted as before)
@@ -89,6 +93,11 @@ func (g netzGespraech) zaehlt() bool {
 	return false
 }
 
+// fuersTelefon: a group chat of the size „Fürs Telefonbuch“ reads beyond the net's.
+func (g netzGespraech) fuersTelefon() bool {
+	return g.Art == gespraechChat && g.Groesse > gruppeMax && g.Groesse <= telefonbuchMax
+}
+
 // gespraechsTeilnehmer is one who took part, as msgvault knows them.
 type gespraechsTeilnehmer struct {
 	ID            string
@@ -103,13 +112,14 @@ type rohGespraech struct {
 	Groesse     int
 	Nachrichten int
 	Zuletzt     time.Time
+	Erste       time.Time
 	Sender      int  // distinct senders among its messages
 	Liste       bool // a message of it came through a mailing list (List-Id)
 	Wer         []gespraechsTeilnehmer
 }
 
 // gespraecheSQL is the one read-only statement: the chats (of
-// direktGroesse..gruppeMax members: the person's chats with one other and
+// direktGroesse..telefonbuchMax members: the person's chats with one other and
 // the groups; msgvault calls an MMS group a direct_chat) and the mail threads (fadenMin..fadenMax addresses among
 // From, To and Cc), one row per conversation and participant. Size is
 // cut here too, so a big inbox does not send every newsletter's rows.
@@ -133,14 +143,14 @@ func gespraecheSQL() string {
 ), groesse AS (
   SELECT g, count(*) AS k FROM wer GROUP BY g
 ), nach AS (
-  SELECT conversation_id AS g, count(*) AS n, max(sent_at) AS zuletzt, bool_or(liste) AS liste, count(DISTINCT sender_id) AS sender FROM m GROUP BY conversation_id
+  SELECT conversation_id AS g, count(*) AS n, max(sent_at) AS zuletzt, min(sent_at) AS erste, bool_or(liste) AS liste, count(DISTINCT sender_id) AS sender FROM m GROUP BY conversation_id
 )
 SELECT CAST(c.id AS VARCHAR) AS gespraech, c.art, c.titel, groesse.k AS groesse, nach.n AS nachrichten,
-  strftime(nach.zuletzt, '%%Y-%%m-%%dT%%H:%%M:%%SZ') AS zuletzt, nach.liste, nach.sender,
+  strftime(nach.zuletzt, '%%Y-%%m-%%dT%%H:%%M:%%SZ') AS zuletzt, strftime(nach.erste, '%%Y-%%m-%%dT%%H:%%M:%%SZ') AS erste, nach.liste, nach.sender,
   CAST(p.id AS VARCHAR) AS teilnehmer, COALESCE(p.phone_number, '') AS telefon, COALESCE(p.email_address, '') AS mail
 FROM c JOIN nach ON nach.g = c.id JOIN groesse ON groesse.g = c.id JOIN wer ON wer.g = c.id JOIN participants p ON p.id = wer.p
 WHERE (c.art = '%[2]s' AND groesse.k BETWEEN %[3]d AND %[4]d) OR (c.art = '%[1]s' AND groesse.k BETWEEN %[5]d AND %[6]d)
-ORDER BY c.id, p.id`, gespraechMail, gespraechChat, direktGroesse, gruppeMax, fadenMin, fadenMax)
+ORDER BY c.id, p.id`, gespraechMail, gespraechChat, direktGroesse, telefonbuchMax, fadenMin, fadenMax)
 }
 
 // errGespraecheSpaeter: msgvault is still building its analytics (202)
@@ -215,9 +225,13 @@ func gespraecheLesen(r abfrageAntwort) ([]rohGespraech, error) {
 		id := text(z, "gespraech")
 		if len(out) == 0 || out[len(out)-1].ID != id {
 			t, _ := time.Parse(time.RFC3339, text(z, "zuletzt"))
+			var e time.Time
+			if _, da := spalte["erste"]; da { // an answer without it: a statement before „Fürs Telefonbuch“
+				e, _ = time.Parse(time.RFC3339, text(z, "erste"))
+			}
 			liste, _ := z[spalte["liste"]].(bool)
 			out = append(out, rohGespraech{ID: id, Art: text(z, "art"), Titel: strings.TrimSpace(text(z, "titel")), Groesse: zahl(z, "groesse"),
-				Nachrichten: zahl(z, "nachrichten"), Zuletzt: t, Sender: zahl(z, "sender"), Liste: liste})
+				Nachrichten: zahl(z, "nachrichten"), Zuletzt: t, Erste: e, Sender: zahl(z, "sender"), Liste: liste})
 		}
 		g := &out[len(out)-1]
 		g.Wer = append(g.Wer, gespraechsTeilnehmer{ID: text(z, "teilnehmer"), Telefon: strings.TrimSpace(text(z, "telefon")), Mail: strings.TrimSpace(text(z, "mail"))})
@@ -248,14 +262,14 @@ func massenAdresse(mail string) bool {
 func gespraecheZuordnen(roh []rohGespraech, ks []buchKarte) []netzGespraech {
 	var out []netzGespraech
 	for _, r := range roh {
-		g := netzGespraech{ID: r.ID, Art: r.Art, Groesse: r.Groesse, Nachrichten: r.Nachrichten, Zuletzt: r.Zuletzt, Sender: r.Sender}
+		g := netzGespraech{ID: r.ID, Art: r.Art, Groesse: r.Groesse, Nachrichten: r.Nachrichten, Zuletzt: r.Zuletzt, Erste: r.Erste, Sender: r.Sender}
 		switch {
 		case r.Art == gespraechChat && r.Groesse == direktGroesse:
 			g.Art = gespraechDirekt
 		case r.Art == gespraechChat:
 			g.Titel = r.Titel
 		}
-		if !g.zaehlt() || r.Liste || slices.ContainsFunc(r.Wer, func(t gespraechsTeilnehmer) bool { return massenAdresse(t.Mail) }) {
+		if !g.zaehlt() && !g.fuersTelefon() || r.Liste || slices.ContainsFunc(r.Wer, func(t gespraechsTeilnehmer) bool { return massenAdresse(t.Mail) }) {
 			continue
 		}
 		erkannt := 0
@@ -310,7 +324,14 @@ func (u *Umfeld) gespraeche(ctx context.Context, tab *netzTabelle, ks []buchKart
 		}
 		return
 	}
-	tab.Gespraeche = gespraecheZuordnen(roh, ks)
+	tab.Gespraeche, tab.Grosse = nil, nil
+	for _, g := range gespraecheZuordnen(roh, ks) {
+		if g.fuersTelefon() {
+			tab.Grosse = append(tab.Grosse, g)
+		} else {
+			tab.Gespraeche = append(tab.Gespraeche, g)
+		}
+	}
 }
 
 // gespraechSumme is what a pair's chats and threads add up to.

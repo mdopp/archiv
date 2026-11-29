@@ -41,6 +41,11 @@ type buchKarte struct {
 	geb      string   // BDAY as JJJJ-MM-TT; "" none or without a year
 	strassen []string // each ADR's street without its number, with its postcode: a neighbour's
 	spitz    []string // NICKNAME's names, as written („Hasi“)
+	// for „Fürs Telefonbuch“ (telefonbuch_vorschlag.go), as Homes reads
+	// them (homes caldav/kennen.go): N's given name and fifth part (the
+	// Zusatz), CATEGORIES (the groups, Firma aside) and the Über
+	vorname, zusatz, ueber string
+	kategorien             []string
 }
 
 // vcardZeile is one content line: its group, name (upper case), parameters
@@ -206,7 +211,8 @@ func karteAus(buch string, zeilen []vcardZeile) (buchKarte, bool) {
 		case "ORG":
 			k.firma = strings.TrimSpace(vTeile(z.wert)[0])
 		case "N":
-			k.family = strings.TrimSpace(vTeile(z.wert)[0])
+			n := append(vTeile(z.wert), "", "", "", "", "")
+			k.family, k.vorname, k.zusatz = strings.TrimSpace(n[0]), strings.TrimSpace(n[1]), strings.TrimSpace(n[4])
 		case "BDAY":
 			k.geb = gebLesen(v)
 		case "NICKNAME":
@@ -223,8 +229,10 @@ func karteAus(buch string, zeilen []vcardZeile) (buchKarte, bool) {
 			}
 		case "CATEGORIES":
 			for _, c := range strings.Split(z.wert, ",") {
-				if strings.EqualFold(strings.TrimSpace(vText(c)), "Firma") {
-					firm = true
+				c = strings.TrimSpace(vText(c))
+				firm = firm || strings.EqualFold(c, "Firma")
+				if c != "" && !strings.EqualFold(c, "Firma") {
+					k.kategorien = append(k.kategorien, c)
 				}
 			}
 		}
@@ -234,7 +242,21 @@ func karteAus(buch string, zeilen []vcardZeile) (buchKarte, bool) {
 	}
 	k.key = buch + uid
 	k.rel = relationen(zeilen)
+	k.ueber = ueberVon(k.rel)
 	return k, true
+}
+
+// ueberVon is the first relation that says „referred by“ (Homes' Über:
+// RELATED;TYPE=x-referred-by, Android's referred-by, Apple's label), by
+// name; "" none.
+func ueberVon(rel [][2]string) string {
+	for _, r := range rel {
+		l := strings.ToLower(r[1])
+		if (strings.Contains(l, "referred") || strings.Contains(l, "kennengelernt")) && !strings.HasPrefix(strings.ToLower(r[0]), "urn:") {
+			return strings.Join(strings.Fields(r[0]), " ")
+		}
+	}
+	return ""
 }
 
 // adresseDazu reads one ADR: a home's street for the neighbours and its
