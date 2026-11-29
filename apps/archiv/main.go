@@ -128,7 +128,7 @@ func main() {
 	vault.Geaendert, bk.Geaendert, mh.Geaendert, pb.Geaendert, web.Geaendert, ab.Geaendert, um.Geaendert = status, status, status, status, status, status, status
 	aufr.Geaendert = status
 	// the import, the Abgleich, the Umfeld and old mail at the provider (it needs msgvault's proof)
-	vault.Lauf = laufen(lauf{prog.Importe, pb.Lauf}, lauf{prog.Importe, ab.Lauf}, lauf{prog.Stammbaum, um.Lauf}, lauf{prog.Importe, aufr.Lauf})
+	vault.Lauf = laufen(lauf{prog.Importe, pb.Lauf}, lauf{prog.Importe, ab.Lauf}, lauf{prog.Stammbaum, um.Lauf}, lauf{prog.Telefonbuch, um.gruppennamenLauf}, lauf{prog.Importe, aufr.Lauf})
 	vault.Erkennen()
 	if _, _, zu := prot.Kopie(); zu == nil && vault.Stand().Zustand == Verschlossen {
 		prot.Zu(time.Now()) // closed since at least now: a restart closes it

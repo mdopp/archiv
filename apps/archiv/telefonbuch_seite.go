@@ -149,7 +149,9 @@ func (w *Web) telefonbuchStand(innen Innen) (telefonVorschlaege, map[string]telE
 		}
 	}
 	innen.jsonLesen(fachTelefonbuch, &es)
-	return telefonbuchVorschlaege(ks, n.telefonbuchSicht()).ohne(es), es, true
+	s := n.telefonbuchSicht()
+	s.modell = gruppennamenLaden(innen, s.gruppen)
+	return telefonbuchVorschlaege(ks, s).ohne(es), es, true
 }
 
 // telefonbuchZeile is the line under Fragen: „5 Vorschläge fürs Telefonbuch ›“.

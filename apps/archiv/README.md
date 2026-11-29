@@ -1327,6 +1327,21 @@ suggestion until the person taps (owner 2026-11-11).
   found on the phone already, `schon`, is only forgotten), Vergessen
   forgets. Homes' „Deine Aufgaben“ gets „Fürs Telefonbuch: N Vorschläge
   im Archiv“ from „Aufgaben für Homes“: a number, no name.
+- **Fürs Telefonbuch: names by the box's model** (`gruppennamen.go`,
+  owner 2026-11-29: „nur Gruppennamen und Mitgliederzahl“): while the
+  vault is open and the program is granted, its own run (every 5
+  minutes, nothing asked when nothing is new) sends the title of each
+  group chat she shares with two or more of her own contacts (none she
+  named herself) to the household model, ten a request, the lease asked
+  first: `[{"i", "titel", "mitglieder"}]`, nothing else — no member, no
+  message, no id. The answer `{"namen": [{"i", "name", "sicher"}]}` is
+  read strictly; a name that adds a word (spelling out „Fam.“ aside), is
+  longer than 40 characters or no group's name, or is less sure than 0.7,
+  is the rule's name instead; `""` from the model means the title names
+  no group. Kept per group with the title's hash
+  (`umfeld/gruppennamen.json`): no title is sent twice, a changed one is
+  read again; only counts are logged. The tab says „Vorschlag des
+  Modells deiner Box“; her own word still goes first.
 - **Groups by hand**: the workplace's fourth tab „Gruppen“ lists every
   group chat with a title and two known members, the active ones first
   (30, the rest on „auch … ältere Gruppen zeigen“), each folded: its
