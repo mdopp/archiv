@@ -960,7 +960,8 @@ inside the open vault; closed, there is no net, not even in memory.
   read-only statement through msgvault's `POST /api/v1/query` (its
   analytics views: `conversations`, `conversation_participants`,
   `messages`, `message_recipients`, `participants`). A group chat is a
-  WhatsApp, Signal or MMS conversation of 3 to 30 members, a mail thread
+  WhatsApp, Signal or MMS conversation of 3 to 30 members (one of 31 to
+  80 is kept apart, for „Fürs Telefonbuch“ only), a mail thread
   one of 2 to 10 addresses among From, To and Cc. A thread with a
   `List-Id` or a bulk sender (`noreply`, `newsletter`, `info`, …) is left
   out. msgvault still building its analytics (202, 503) or closed: the
@@ -969,7 +970,7 @@ inside the open vault; closed, there is no net, not even in memory.
   or address (case aside) on a card of the phone books; one matching no
   card, or cards of differently named contacts (a shared landline), is
   left out, never made a person. `netz.json` keeps per conversation only
-  the matched cards' keys, its size, message count, last time and a
+  the matched cards' keys, its size, message count, first and last time and a
   chat's title (for the group suggestions of step 5); no number, no
   address, no subject.
 - **Weights**: each conversation counts for each pair in it 2 (chat) or
@@ -1271,14 +1272,30 @@ suggestion until the person taps (owner 2026-11-11).
 - **Groups by the model** (`gruppenmodell.go`): each round, before the
   messages, every active group (step 5) the person has not named and the
   model has not read goes to it, one after the other, the lease asked
-  before each: its title, the members the phone books know (the person
-  as herself), its 5 newest texts (200 characters each, one read-only
-  statement, `archiv umfeld-gruppen -sql <id…>`). The answer must be
+  before each: its title and how many it has, nothing else (owner
+  2026-11-29: no member's name, no message). The answer must be
   `{"kategorie","sicher"}`, a category of the chips; a reading of 0.7 or
   more is the group's suggestion, before its title's, said as „Vorschlag
   des Modells deiner Box“, and counts like a title's for reasons until
   the person answers. Kept per group in `gruppen-modell.json`; no group
   is sent twice.
+- **Fürs Telefonbuch: the suggestions** (`telefonbuch_vorschlag.go`,
+  `gruppennamen.go`, owner 2026-11-29): for the person's own phone
+  contacts only (never a household card, her own, a deceased's, a
+  hidden one's or one deleted on the phone): a group, the cleaned title
+  of a group chat of 3 to 80 members (chats of 31 to 80 are read for
+  this only, never for the net) she shares with at least two of her own
+  contacts, for each member whose card lacks it, her own word for the
+  group (the Gruppen tab) before the title; „Kennengelernt über“ for a
+  card named „Paul via Lena“ with no Über yet when exactly one of her
+  contacts is Lena; a Zusatz for two or more of one first name without
+  one, distinct from the others': a group on the card none of them has,
+  else a group chat only that one is in (the earliest by its first
+  message, „seit eurer ersten Nachricht in …“: a guess, not the day
+  someone joined), else „über <Vorname>“, else the company. The title's
+  rule drops emojis, years and seasons („2023/24“, „'19“) and
+  decorations; nothing left, digits or one character is no name. A
+  round logs only how many there are.
 - **Groups by hand**: the workplace's fourth tab „Gruppen“ lists every
   group chat with a title and two known members, the active ones first
   (30, the rest on „auch … ältere Gruppen zeigen“), each folded: its

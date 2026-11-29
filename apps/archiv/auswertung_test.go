@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -84,16 +85,14 @@ func TestHinweiseSchneller(t *testing.T) {
 }
 
 // Groups by the model (archiv#42): an active group the person has not
-// named goes to the model with its title, its members and its newest
-// messages; a sure reading is its suggestion, before the title's; an
-// unsure or unreadable one is none. No group is sent twice; none while a
-// lease holds the card.
+// named goes to the model with its title and its size, nothing else
+// (owner 2026-11-29: no member's name, no message); a sure reading is its
+// suggestion, before the title's; an unsure or unreadable one is none. No
+// group is sent twice; none while a lease holds the card.
 func TestGruppenModell(t *testing.T) {
 	jetzt := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	ut := netzBox(t)
 	n := neuesNetz(gruppenNetz(jetzt), nil, nil, time.UTC, func() time.Time { return jetzt })
-	mv, api := neuesMsgvaultHinweise(t)
-	mv.proben = [][]any{{"1", "Wer bringt Kuchen mit?"}, {"1", "Oma kommt um drei"}, {"2", "Training morgen um 18 Uhr"}, {"4", "Elternabend"}}
 	mo, modell := neuesModell(t)
 	mo.antwort = func(frage string) string {
 		switch {
@@ -104,7 +103,7 @@ func TestGruppenModell(t *testing.T) {
 		}
 		return `{"kategorie":"klasse","sicher":0.3}`
 	}
-	ut.u.Msgvault, ut.u.Modell = api, modell
+	ut.u.Modell = modell
 	ut.u.gruppenRunde(t.Context(), ut.innen, n)
 	fragen := mo.gefragt()
 	if len(fragen) != 3 {
@@ -112,11 +111,19 @@ func TestGruppenModell(t *testing.T) {
 	}
 	i := slices.IndexFunc(fragen, func(f string) bool { return strings.Contains(f, "Familie Berg") })
 	t.Logf("the prompt:\n%s", fragen[i])
-	for _, want := range []string{"Gruppe: „Familie Berg“", "- Ben Berg", "- die Person selbst", "«Wer bringt Kuchen mit?»", "«Oma kommt um drei»"} {
-		if !strings.Contains(fragen[i], want) {
-			t.Errorf("the prompt lacks %q", want)
+	if fragen[i] != "Gruppe: „Familie Berg“\nMitglieder: 3" {
+		t.Errorf("the prompt: %q", fragen[i])
+	}
+	mo.mu.Lock()
+	for _, a := range mo.anfragen {
+		b, _ := json.Marshal(a)
+		for _, geheim := range []string{"Anna", "Ben ", "Carla", "Dora", "Emil", "haushalt/", "Person selbst"} {
+			if strings.Contains(string(b), geheim) {
+				t.Errorf("a request to the model carries %q: %s", geheim, b)
+			}
 		}
 	}
+	mo.mu.Unlock()
 	if got := gruppenVon(n.Fragen()); !slices.Equal(got, []string{"Kita Sonnenschein=elterngruppe", "Team Einkauf=verein", "Familie Berg=familie"}) {
 		t.Fatalf("suggestions: %v", got)
 	}
@@ -379,20 +386,6 @@ func TestGeburtstageAusWuenschen(t *testing.T) {
 	}
 	if len(homes.genommen()) != 0 {
 		t.Fatal("a birthday went to Homes")
-	}
-}
-
-// `archiv umfeld-gruppen`: the statement takes msgvault's ids only, and
-// the answer reads as a round reads it, without a text.
-func TestGruppenWerkzeug(t *testing.T) {
-	var aus bytes.Buffer
-	if gruppenWerkzeug([]string{"-sql", "12", "1; DROP", "7"}, nil, &aus) != 0 || !strings.Contains(aus.String(), "IN (12, 7)") || strings.Contains(aus.String(), "DROP") {
-		t.Fatalf("%s", aus.String())
-	}
-	aus.Reset()
-	ein := strings.NewReader(`{"columns":["gespraech","text"],"rows":[["12","Kuchen?"],["12","Ja"],["7",null]]}`)
-	if gruppenWerkzeug(nil, ein, &aus) != 0 || aus.String() != "12 texte=2\n" {
-		t.Fatalf("%q", aus.String())
 	}
 }
 

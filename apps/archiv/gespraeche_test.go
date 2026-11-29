@@ -133,7 +133,9 @@ func TestKlarUmlaute(t *testing.T) {
 
 // What counts: a chat of 3..30 members, a mail thread of 2..10
 // addresses, no mailing list, no bulk sender; only matched participants
-// are kept (as card keys), a chat's title too, a thread's not.
+// are kept (as card keys), a chat's title too, a thread's not. A chat of
+// 31..80 is kept for „Fürs Telefonbuch“ only (owner 2026-11-29), never
+// one bigger.
 func TestGespraecheZuordnen(t *testing.T) {
 	ks := gespraechsKarten()
 	anna, ben, jue := teilnehmer("+4915111111111", ""), teilnehmer("+4915222222222", ""), teilnehmer("", "juergen@example.org")
@@ -150,7 +152,8 @@ func TestGespraecheZuordnen(t *testing.T) {
 		{ID: "1", Art: gespraechChat, Titel: "Familie Berg", Groesse: 3, Nachrichten: 40, Zuletzt: zu, Wer: viele(3, anna, ben, fremd)},
 		{ID: "2", Art: gespraechChat, Titel: "Zwei", Groesse: 2, Wer: viele(2, anna, ben)},                             // two: no group
 		{ID: "3", Art: gespraechChat, Titel: "Verein", Groesse: 30, Wer: viele(30, anna, ben)},                         // the most
-		{ID: "4", Art: gespraechChat, Titel: "Schule", Groesse: 31, Wer: viele(31, anna, ben)},                         // too many
+		{ID: "4", Art: gespraechChat, Titel: "Schule", Groesse: 31, Wer: viele(31, anna, ben)},                         // for the phone book only
+		{ID: "12", Art: gespraechChat, Titel: "Stadtteil", Groesse: 81, Wer: viele(81, anna, ben)},                     // too many even for it
 		{ID: "5", Art: gespraechMail, Titel: "Re: Grillen", Groesse: 10, Nachrichten: 12, Wer: viele(10, anna, jue)},   // the most
 		{ID: "6", Art: gespraechMail, Titel: "Rundmail", Groesse: 11, Nachrichten: 1, Wer: viele(11, anna, jue)},       // too many
 		{ID: "7", Art: gespraechMail, Groesse: 2, Nachrichten: 3, Liste: true, Wer: []gespraechsTeilnehmer{anna, jue}}, // a list
@@ -164,9 +167,13 @@ func TestGespraecheZuordnen(t *testing.T) {
 	for _, g := range got {
 		ids = append(ids, g.ID)
 	}
-	if !slices.Equal(ids, []string{"1", "3", "5"}) {
+	if !slices.Equal(ids, []string{"1", "3", "4", "5"}) {
 		t.Fatalf("kept %v", ids)
 	}
+	if got[1].fuersTelefon() || !got[2].fuersTelefon() || got[2].zaehlt() {
+		t.Fatalf("31 members count for the net: %+v", got[2])
+	}
+	got = slices.Delete(got, 2, 3)
 	if g := got[0]; g.Titel != "Familie Berg" || g.Groesse != 3 || g.Nachrichten != 40 || !g.Zuletzt.Equal(zu) ||
 		!slices.Equal(g.Wer, []string{"haushalt/a", "privat/a", "haushalt/b"}) {
 		t.Fatalf("the family chat: %+v", g)
@@ -202,7 +209,7 @@ func TestGespraecheLesen(t *testing.T) {
 		t.Fatalf("%+v %v", gs, err)
 	}
 	sql := f.sql[0]
-	if !strings.HasPrefix(sql, "WITH ") || strings.Count(sql, ";") != 0 || !strings.Contains(sql, "BETWEEN 2 AND 30") || !strings.Contains(sql, "count(DISTINCT sender_id) AS sender") || !strings.Contains(sql, "BETWEEN 2 AND 10") {
+	if !strings.HasPrefix(sql, "WITH ") || strings.Count(sql, ";") != 0 || !strings.Contains(sql, "BETWEEN 2 AND 80") || !strings.Contains(sql, "min(sent_at) AS erste") || !strings.Contains(sql, "count(DISTINCT sender_id) AS sender") || !strings.Contains(sql, "BETWEEN 2 AND 10") {
 		t.Fatalf("the statement: %s", sql)
 	}
 	for _, s := range []int{http.StatusAccepted, http.StatusServiceUnavailable} {

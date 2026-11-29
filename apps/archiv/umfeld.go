@@ -287,7 +287,7 @@ func (u *Umfeld) Runde(ctx context.Context, innen Innen) {
 	defer u.setzen(func(s *UmfeldStand) { s.Laeuft = false })
 
 	alt, _ := tabelleLaden(innen)
-	tab := netzTabelle{Format: netzFormat, Version: netzVersion, Geholt: alt.Geholt, Fotos: alt.Fotos, Namen: alt.Namen, Haushalt: alt.Haushalt, Geb: alt.Geb, Gespraeche: alt.Gespraeche, OhneDatum: alt.OhneDatum}
+	tab := netzTabelle{Format: netzFormat, Version: netzVersion, Geholt: alt.Geholt, Fotos: alt.Fotos, Namen: alt.Namen, Haushalt: alt.Haushalt, Geb: alt.Geb, Gespraeche: alt.Gespraeche, Grosse: alt.Grosse, OhneDatum: alt.OhneDatum}
 	im := &Immich{URL: u.URL, Key: string(trimNL(key))}
 	as, err := im.Aufnahmen(ctx, func(n int) { u.setzen(func(s *UmfeldStand) { s.Gelesen = n }) })
 	if ctx.Err() != nil {
@@ -371,6 +371,7 @@ func (u *Umfeld) Runde(ctx context.Context, innen Innen) {
 	u.paareRunde(ctx, innen, n, ks)
 	u.hinweiseRunde(ctx, innen, n, ks)
 	u.herkunftRunde(ctx, innen, n, ks)
+	u.telefonbuchRunde(n, ks)
 }
 
 // haushalt reads the household book into tab.Haushalt; on a refusal or

@@ -48,4 +48,9 @@
 # program added later offered once (programme.go), the first finding's title (pfleger.go); the
 # counts kept outside the vault went (aufgaben.go, /intern/aufgaben): apps/ at 26,939, the
 # minimum; the owner's request (homes#375, ADR 0003 accepted 2026-11-15) is the yes, to be OK'd in the PR.
-26940 apps
+# 27265: raised 2026-11-29 with „Fürs Telefonbuch“, step 1: the suggestions (+325 net:
+# telefonbuch_vorschlag.go, gruppennamen.go's rule, the card reader's N, CATEGORIES and Über,
+# the chats of up to 80 for the phone book only, their first message; the group model's message
+# statement and its tool went, it gets only a title and a size): apps/ at 27,264, the minimum;
+# owner 2026-11-29 (Fürs Telefonbuch), approved „Passt alles“ (+~1,500 for the feature).
+27265 apps
