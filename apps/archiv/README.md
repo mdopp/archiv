@@ -1342,6 +1342,33 @@ suggestion until the person taps (owner 2026-11-11).
   (`umfeld/gruppennamen.json`): no title is sent twice, a changed one is
   read again; only counts are logged. The tab says „Vorschlag des
   Modells deiner Box“; her own word still goes first.
+- **Fürs Telefonbuch: who added whom, who sent which card**
+  (`ereignisse.go`, owner 2026-11-29, phase 2): msgvault skips WhatsApp's
+  system messages and contact cards and never reads Signal's shared
+  contacts. While an import has the decrypted database in the vault's
+  work folder anyway, `sqlite3 -readonly -json file:<db>?immutable=1`
+  (no journal beside it; built in `befehl.go`) reads, into a file of the
+  work folder removed at once: WhatsApp's received contact cards
+  (`message_vcard`, their TEL numbers) and „X added Y“ (`message` type 7
+  with `message_system.action_type` 12 and
+  `message_system_chat_participant`), only numbers of `s.whatsapp.net`
+  JIDs (a `lid:` member is left out, never matched by digits); Signal's
+  received `message.shared_contacts` (`phoneNumbers[].number`, the sender
+  by `from_recipient_id` → `recipient.e164`). Kept in the vault
+  (`nachrichten/ereignisse.json`, Nachrichten): kind, numbers, a group's
+  title, when; a card she sent herself is none. A failure (another
+  schema) is logged without data and changes nothing of the import.
+  „Fürs Telefonbuch“ reads them (Nachrichten read) for „Kennengelernt
+  über“: the first time Lena sent Paul's card or added Paul to a group,
+  when both are exactly one of her own contacts; a card's „via“ name goes
+  first. **Unverified**: the table and column names and action_type 12
+  are the Android schema as community parsers read it, and Signal's
+  columns as Signal-Android's MessageTable has them since 2023; no real
+  msgstore or Signal backup is pinned in a fixture yet (integration.sh
+  proves the statements against the schema assumed here, in the image's
+  sqlite3). Unknown codes are ignored; Signal's group updates (a protobuf
+  body) are not read. `archiv ereignisse whatsapp|signal <db>` prints the
+  counts only.
 - **Groups by hand**: the workplace's fourth tab „Gruppen“ lists every
   group chat with a title and two known members, the active ones first
   (30, the rest on „auch … ältere Gruppen zeigen“), each folded: its

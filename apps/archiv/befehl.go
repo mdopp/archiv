@@ -143,6 +143,13 @@ func wadecrypt(hexKey, von, nach string) Befehl {
 	return Befehl{Pfad: "wadecrypt", Args: []string{hexKey, von, nach}, Env: []string{"PATH=/usr/local/bin:/usr/bin:/bin"}}
 }
 
+// sqliteLesen runs one read-only statement over a decrypted database
+// (immutable: sqlite3 writes no journal beside it) and writes its rows as
+// JSON into aus, not to the output a log could carry (ereignisse.go).
+func sqliteLesen(db, aus, sql string) Befehl {
+	return Befehl{Pfad: "sqlite3", Args: []string{"-readonly", "-json", "file:" + db + "?immutable=1", ".output " + aus, sql}, Env: []string{"PATH=/usr/bin:/bin"}}
+}
+
 // msgvaultImportWhatsApp imports a decrypted msgstore.db. msgvault keys
 // every message by its chat and id, so the daily database (the whole
 // history again) adds only what is new.
