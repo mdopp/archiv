@@ -283,6 +283,7 @@ func (u *Umfeld) Runde(ctx context.Context, innen Innen) {
 		return
 	}
 	defer nullen(key)
+	u.umzugAufraeumen(innen, u.now()) // a month after the move to Homes (umzug.go)
 	u.setzen(func(s *UmfeldStand) { s.Laeuft, s.Seit, s.Gelesen = true, u.now(), 0 })
 	defer u.setzen(func(s *UmfeldStand) { s.Laeuft = false })
 

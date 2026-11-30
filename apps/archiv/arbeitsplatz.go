@@ -82,6 +82,7 @@ func (w *Web) arbeitsplatz(b *strings.Builder, r *http.Request, bereit bool) {
 	if gs := n.Gegebene(); len(gs) > 0 {
 		fmt.Fprintf(b, `<p class=weiter-in><a href="/tresor/umfeld#antworten">Deine Antworten (%d)</a><span class=k>Jede lässt sich dort zurücknehmen.</span></p>`, len(gs))
 	}
+	w.umzugKarte(b)
 	b.WriteString(w.toast(n, r.URL.Query().Get("getan"), "/tresor"))
 	if bereit {
 		w.personenKarte(b)
