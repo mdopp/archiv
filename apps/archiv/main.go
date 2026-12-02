@@ -106,7 +106,7 @@ func main() {
 	if os.Getenv("IMMICH_URL") != "" && um.URL == "" {
 		log.Printf("archiv: IMMICH_URL %q ist keine http(s)-Adresse: Umfeld aus", os.Getenv("IMMICH_URL"))
 	}
-	web := &Web{Puls: &Puls{}, Passkeys: &Passkeys{Datei: filepath.Join(schluessel.Dir, "passkeys.json")}, Person: person, Secret: os.Getenv("PROXY_SECRET"), PublicURL: os.Getenv("PUBLIC_URL"), HomesSecret: homesSecret(os.Getenv), HomesIntern: homesIntern(os.Getenv),
+	web := &Web{Puls: &Puls{}, Passkeys: &Passkeys{Datei: filepath.Join(schluessel.Dir, "passkeys.json")}, Person: person, Secret: os.Getenv("PROXY_SECRET"), PublicURL: os.Getenv("PUBLIC_URL"), HomesSecret: os.Getenv(homesEnv), HomesIntern: homesIntern(os.Getenv),
 		Tresor: vault, P: prog, Freigaben: &Freigabenwahl{Datei: filepath.Join(data, "freigaben.json")}, Briefkasten: bk, Mailholer: mh, Postbote: pb, Eingang: eingang, Protokoll: prot, Schluessel: schluessel,
 		Letzte: bk.Letzte, Archiv: archivProxy(port), Abgleich: ab, Personen: &Personenkarte{API: apiNachrichten}, Umfeld: um, Aufraeumer: aufr}
 	os.Remove(filepath.Join(data, "aufgaben.json")) // the counts kept outside the vault before homes#375: Homes keeps the tasks now

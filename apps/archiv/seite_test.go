@@ -440,18 +440,16 @@ func TestHomesGetsTheNewestBackupOnlyWhileOpen(t *testing.T) {
 	if rec := wt.rufe("GET", "/intern/empfaenger", nil, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no secret: %d", rec.Code)
 	}
-	for _, h := range []string{homesHeader, legacyHausHeader} {
-		if rec := wt.rufe("GET", "/intern/empfaenger", map[string]string{h: "falsch"}, nil); rec.Code != http.StatusUnauthorized {
-			t.Fatalf("wrong secret on %s: %d", h, rec.Code)
-		}
+	if rec := wt.rufe("GET", "/intern/empfaenger", map[string]string{homesHeader: "falsch"}, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong secret: %d", rec.Code)
 	}
 	wt.oeffnen(t)
-	// the new header, and the legacy one an old Homes (Haus) still sends
-	for _, h := range []string{homesHeader, legacyHausHeader} {
-		rec := wt.rufe("GET", "/intern/empfaenger", map[string]string{h: "homes-geheim"}, nil)
-		if rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "age1") {
-			t.Fatalf("empfaenger via %s: %d %s", h, rec.Code, rec.Body)
-		}
+	// the header of the program before it was renamed Homes counts no more (laib#1021)
+	if rec := wt.rufe("GET", "/intern/empfaenger", map[string]string{"X-Archiv-Haus": "homes-geheim"}, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("X-Archiv-Haus with the right secret: %d", rec.Code)
+	}
+	if rec := wt.rufe("GET", "/intern/empfaenger", homes, nil); rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "age1") {
+		t.Fatalf("empfaenger: %d %s", rec.Code, rec.Body)
 	}
 	rec := wt.rufe("GET", "/intern/empfaenger", homes, nil)
 	empf, _ := empfaengerLesen(wt.tt.Empfaenger)
@@ -753,25 +751,6 @@ func TestAnOldOutsidePassphraseDoesNotReplaceTheOneInTheVault(t *testing.T) {
 	}
 	if _, err := os.Stat(alt); !os.IsNotExist(err) {
 		t.Fatal("the old passphrase stayed outside")
-	}
-}
-
-// The secret comes from ARCHIV_HOMES_SECRET, and from the legacy
-// ARCHIV_HAUS_SECRET while the new one is empty (laib#1021).
-func TestHomesSecretReadsBothEnvNames(t *testing.T) {
-	for _, c := range []struct {
-		env  map[string]string
-		want string
-	}{
-		{map[string]string{"ARCHIV_HOMES_SECRET": "neu"}, "neu"},
-		{map[string]string{"ARCHIV_HAUS_SECRET": "alt"}, "alt"},
-		{map[string]string{"ARCHIV_HOMES_SECRET": "neu", "ARCHIV_HAUS_SECRET": "alt"}, "neu"},
-		{map[string]string{"ARCHIV_HOMES_SECRET": "", "ARCHIV_HAUS_SECRET": "alt"}, "alt"},
-		{map[string]string{}, ""},
-	} {
-		if got := homesSecret(func(k string) string { return c.env[k] }); got != c.want {
-			t.Fatalf("%v: %q, want %q", c.env, got, c.want)
-		}
 	}
 }
 

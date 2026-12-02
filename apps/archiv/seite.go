@@ -116,7 +116,7 @@ type Web struct {
 	Eingang     *Eingang
 	Protokoll   *Protokoll
 	Schluessel  Schluessel   // outside the vault: the import runs while it is closed
-	HomesSecret string       // ARCHIV_HOMES_SECRET (legacy ARCHIV_HAUS_SECRET): Homes' way to the restore files; signs what Homes writes (uebernahme.go)
+	HomesSecret string       // ARCHIV_HOMES_SECRET: Homes' way to the restore files; signs what Homes writes (uebernahme.go)
 	HomesIntern string       // Homes on the box (ARCHIV_HOMES_INTERN), where an answer is written; "" none
 	Letzte      string       // /eingang/letzte
 	Archiv      http.Handler // msgvault, see archivProxy
