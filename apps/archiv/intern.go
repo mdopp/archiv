@@ -34,35 +34,8 @@ const (
 	homesEnv    = "ARCHIV_HOMES_SECRET"
 )
 
-// Legacy names from before the program Haus was renamed Homes (laib#1021):
-// the archive image and the Laib template update on different nights, so
-// both the old env and the old header are still accepted. Removed once the
-// box runs Homes (laib#1021 step 9).
-const (
-	legacyHausHeader = "X-Archiv-Haus"
-	legacyHausEnv    = "ARCHIV_HAUS_SECRET"
-)
-
-// homesSecret is ARCHIV_HOMES_SECRET, or the legacy ARCHIV_HAUS_SECRET
-// while the new one is empty.
-func homesSecret(getenv func(string) string) string {
-	if s := getenv(homesEnv); s != "" {
-		return s
-	}
-	return getenv(legacyHausEnv)
-}
-
-// homesHeaderValue is X-Archiv-Homes, or the legacy X-Archiv-Haus when the
-// new header is absent.
-func homesHeaderValue(r *http.Request) string {
-	if v := r.Header.Get(homesHeader); v != "" {
-		return v
-	}
-	return r.Header.Get(legacyHausHeader)
-}
-
 func (w *Web) intern(rw http.ResponseWriter, r *http.Request) {
-	got := homesHeaderValue(r)
+	got := r.Header.Get(homesHeader)
 	if w.HomesSecret == "" || subtle.ConstantTimeCompare([]byte(got), []byte(w.HomesSecret)) != 1 {
 		jsonFehler(rw, http.StatusUnauthorized, saysNichtAngemeldet)
 		return
