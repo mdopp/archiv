@@ -13,7 +13,7 @@ FROM ghcr.io/mdopp/msgvault:0.22.0-signal.3@sha256:f18ff571f2e0f9fe7ad39a39f1ee4
 
 # signalbackup-tools (bepaald, GPLv3) has no Linux release binary: built
 # from the tag, checked against its commit.
-FROM docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS signal
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS signal
 ARG SIGNALBACKUP_TOOLS_TAG=20261014
 ARG SIGNALBACKUP_TOOLS_COMMIT=c7a788985c1033b4fd4ea10676aba120bbd98b66
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -34,7 +34,7 @@ COPY *.go *.yml ./
 COPY tresor/*.go ./tresor/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /archiv .
 
-FROM docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 # gocryptfs + fuse3 (fusermount3): the vault. python3: wa-crypt-tools, for WhatsApp later.
 # sqlite3: reads who added whom and the contact cards from a decrypted database, read only (ereignisse.go).
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
