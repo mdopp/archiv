@@ -211,7 +211,7 @@ func (w *Web) umfeldSeite(rw http.ResponseWriter, r *http.Request, code int, mit
 func (w *Web) umfeldSeiteMit(rw http.ResponseWriter, r *http.Request, code int, mitte, meldung, fehler, toast string) {
 	innen, auf := w.P.Stammbaum.offen()
 	if !auf {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		zurTuer(rw, r)
 		return
 	}
 	var b strings.Builder

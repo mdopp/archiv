@@ -162,7 +162,7 @@ func (w *Web) suche(rw http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	innen, offen := w.P.Nachrichten.offen()
 	if q == "" || !offen {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		zurTuer(rw, r)
 		return
 	}
 	var b strings.Builder

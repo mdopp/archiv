@@ -499,13 +499,11 @@ func TestTheSourcesPageAsksBeforeDeletingAndSaysItCannotBeUndone(t *testing.T) {
 	}
 }
 
-func TestAPaperlessLinkOpensTheMailOrSaysWhy(t *testing.T) {
+func TestAPaperlessLinkLeadsThroughTheDoorToTheMail(t *testing.T) {
 	wt := neuesWeb(t)
-	rec := wt.rufe("GET", "/tresor/mail?id=%3Cabc%40example.org%3E", anna, nil)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tresor?m=mail-zu" {
+	link := "/tresor/mail?id=%3Cabc%40example.org%3E"
+	rec := wt.rufe("GET", link, anna, nil)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tresor?zurueck="+url.QueryEscape(link) {
 		t.Fatalf("closed: %d %s", rec.Code, rec.Header().Get("Location"))
-	}
-	if body := wt.rufe("GET", "/tresor?m=mail-zu", anna, nil).Body.String(); !strings.Contains(body, "Link aus Paperless") {
-		t.Fatal(body)
 	}
 }

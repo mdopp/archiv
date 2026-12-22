@@ -580,36 +580,50 @@ func TestTheLiveStreamSaysEveryChange(t *testing.T) {
 	}
 }
 
-// A passkey opens the vault: the password that just opened a closed vault
-// is kept, wrapped under the passkey's PRF secret; only that secret
-// unwraps it, and a vault already open never stores a password unchecked.
-func TestAPasskeyOpensTheVaultWithThePasswordItWasGiven(t *testing.T) {
+// passkeyAlt is passkeys.json as the box wrote it before 2026-12-22, when
+// it wrapped the password itself: secret 32×7, salt 32×9, geheim.
+const passkeyAlt = `[{"id": "cred-alt", "name": "Passkey vom 02.11.2026 09:00", "salt": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+"nonce": "MuVJbp7KSOTtKffr", "wrapped": "ROhSQFPIwPU/ogHH3ilbbmaE32wic4yYW1N+FaxwcF2Nu4CS1xvEpDk=", "am": "2026-11-02T09:00:00Z"}]`
+
+// browserHuelle is a wrapping made by tuerSkript's own steps in WebCrypto
+// (Node 22, 2026-12-22) for id cred-neu, secret 32×8, salt 32×5, geheim.
+var browserHuelle = url.Values{"id": {"cred-neu"}, "salt": {b64.EncodeToString(bytes.Repeat([]byte{5}, 32))}, "nonce": {"42EWYFP_yioIYv00"}, "wrapped": {"owDWEcEU5RAxadUzIKR0pMsSUsd_V2aBUKkk6my-BnB3KJMfJ3rKPDQ"}}
+
+func mitPasskey(wt *webTest, id string, secret byte) *httptest.ResponseRecorder {
+	return wt.rufe("POST", "/tresor/oeffnen-passkey", anna, url.Values{"id": {id}, "prf": {b64.EncodeToString(bytes.Repeat([]byte{secret}, 32))}})
+}
+
+// The fingerprint: the closed page without one asks for the password and
+// holds the offer; the page keeps a passkey only while the vault is open;
+// then one button opens it, the password folded behind it; a passkey kept
+// before goes on opening, another secret opens nothing.
+func TestTheFingerprintOpensTheVault(t *testing.T) {
 	wt := neuesWeb(t)
 	wt.oeffnen(t)
-	prf := bytes.Repeat([]byte{7}, 32)
-	salt := bytes.Repeat([]byte{9}, 32)
-	pk := url.Values{"passwort": {"irgendwas-falsches"}, "pk_neu": {"1"}, "pk_id": {"cred-1"}, "pk_salt": {b64.EncodeToString(salt)}, "pk_prf": {b64.EncodeToString(prf)}}
-	wt.rufe("POST", "/tresor/oeffnen", anna, pk) // already open: Oeffnen does not check the password
-	if len(wt.w.Passkeys.Liste()) != 0 {
-		t.Fatal("a password was kept that never opened the vault")
-	}
-	if rec := wt.rufe("POST", "/tresor/abschliessen", anna, url.Values{}); rec.Code != http.StatusSeeOther {
-		t.Fatalf("abschliessen: %d", rec.Code)
-	}
+	wt.rufe("POST", "/tresor/abschliessen", anna, url.Values{})
 	body := wt.rufe("GET", "/tresor", anna, nil).Body.String()
-	if strings.Contains(body, `id=mit-passkey`) || !strings.Contains(body, "Künftig mit Passkey öffnen") {
+	if strings.Contains(body, `id=mit-passkey`) || strings.Contains(body, `id=passwort-weg`) || !strings.Contains(body, `autocomplete=current-password required autofocus>`) ||
+		!strings.Contains(body, `<section class=karte id=angebot data-weiter="/tresor?m=offen" hidden>`) || !strings.Contains(body, "Nächstes Mal mit Fingerabdruck?") {
 		t.Fatalf("closed, no passkey yet: %s", body)
 	}
-	if !strings.Contains(body, `autocomplete=current-password required autofocus>`) || !strings.Contains(body, `<button class=voll data-laeuft="Öffne das Archiv …">Archiv öffnen</button>`) {
-		t.Fatalf("without a passkey the password is the way in: %s", body)
+	if rec := wt.rufe("POST", "/tresor/passkey/neu", anna, browserHuelle); rec.Code != http.StatusLocked || len(wt.w.Passkeys.Liste()) != 0 {
+		t.Fatalf("a closed vault kept a passkey: %d", rec.Code)
 	}
-	pk.Set("passwort", geheim)
-	rec := wt.rufe("POST", "/tresor/oeffnen", anna, pk)
-	if !strings.Contains(rec.Body.String(), saysPasskeyNeu) {
+	os.MkdirAll(filepath.Dir(wt.w.Passkeys.Datei), 0o700)
+	os.WriteFile(wt.w.Passkeys.Datei, []byte(passkeyAlt), 0o600)
+	if rec := mitPasskey(wt, "cred-alt", 7); rec.Code != http.StatusSeeOther || wt.w.Tresor.Stand().Zustand != Offen {
+		t.Fatalf("a passkey kept before does not open: %d %s", rec.Code, rec.Body)
+	}
+	for was, f := range map[string]url.Values{"nothing": {}, "no wrapping": {"id": {"x"}, "salt": browserHuelle["salt"], "nonce": browserHuelle["nonce"]},
+		"a short salt": {"id": {"x"}, "salt": {"AAAA"}, "nonce": browserHuelle["nonce"], "wrapped": browserHuelle["wrapped"]}} {
+		if rec := wt.rufe("POST", "/tresor/passkey/neu", anna, f); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", was, rec.Code)
+		}
+	}
+	if rec := wt.rufe("POST", "/tresor/passkey/neu", anna, browserHuelle); rec.Code != http.StatusNoContent || len(wt.w.Passkeys.Liste()) != 2 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	roh, _ := os.ReadFile(wt.w.Passkeys.Datei)
-	if bytes.Contains(roh, []byte(geheim)) {
+	if roh, _ := os.ReadFile(wt.w.Passkeys.Datei); bytes.Contains(roh, []byte(geheim)) {
 		t.Fatal("the password lies in the clear")
 	}
 	if fi, _ := os.Stat(wt.w.Passkeys.Datei); fi.Mode().Perm() != 0o600 {
@@ -618,32 +632,62 @@ func TestAPasskeyOpensTheVaultWithThePasswordItWasGiven(t *testing.T) {
 	wt.tt.bereit(t)
 	wt.rufe("POST", "/tresor/abschliessen", anna, url.Values{})
 	zu := wt.rufe("GET", "/tresor", anna, nil).Body.String()
-	// a passkey there: it is the first button, the password the second (owner 2026-11-29)
-	pkAn, pwAn := strings.Index(zu, `id=mit-passkey`), strings.Index(zu, `id=mit-passwort`)
-	if !strings.Contains(zu, `<button class=voll data-laeuft="Öffne das Archiv …">Mit Passkey öffnen</button>`) || pkAn < 0 || pkAn > pwAn ||
-		strings.Contains(zu, "autofocus") || !strings.Contains(zu, `<button data-laeuft="Öffne das Archiv …">Archiv öffnen</button>`) || !strings.Contains(zu, "oder mit dem Archiv-Passwort:") {
-		t.Fatalf("the closed page does not offer the passkey first:\n%s", zu)
+	pkAn, pwAn := strings.Index(zu, `id=mit-passkey`), strings.Index(zu, `<details id=passwort-weg><summary>Mit dem Archiv-Passwort öffnen</summary>`)
+	if !strings.Contains(zu, `<button class=voll data-laeuft="Öffne das Archiv …">Mit Fingerabdruck öffnen</button>`) || pkAn < 0 || pkAn > pwAn || strings.Contains(zu, "autofocus") {
+		t.Fatalf("the closed page does not offer the fingerprint first:\n%s", zu)
 	}
-	if p := os.Getenv("SEITE_ZU"); p != "" {
-		os.WriteFile(p, []byte(zu), 0o644)
+	falsch := mitPasskey(wt, "cred-neu", 7)
+	if falsch.Code != http.StatusForbidden || wt.w.Tresor.Stand().Zustand != Verschlossen || !strings.Contains(falsch.Body.String(), `<details id=passwort-weg open>`) {
+		t.Fatalf("another secret: %d\n%s", falsch.Code, falsch.Body)
 	}
-	falsch := wt.rufe("POST", "/tresor/oeffnen-passkey", anna, url.Values{"id": {"cred-1"}, "prf": {b64.EncodeToString(bytes.Repeat([]byte{8}, 32))}})
-	if falsch.Code != http.StatusForbidden || wt.w.Tresor.Stand().Zustand != Verschlossen {
-		t.Fatalf("another secret opened it: %d", falsch.Code)
-	}
-	if rec := wt.rufe("POST", "/tresor/oeffnen-passkey", anna, url.Values{"id": {"cred-1"}, "prf": {b64.EncodeToString(prf)}}); rec.Code != http.StatusSeeOther || wt.w.Tresor.Stand().Zustand != Offen {
-		t.Fatalf("the passkey did not open it: %d %s", rec.Code, rec.Body)
+	if rec := mitPasskey(wt, "cred-neu", 8); rec.Code != http.StatusSeeOther || wt.w.Tresor.Stand().Zustand != Offen {
+		t.Fatalf("what the browser wrapped does not open: %d %s", rec.Code, rec.Body)
 	}
 	wt.tt.bereit(t)
-	if !strings.Contains(wt.rufe("GET", "/tresor/quellen", anna, nil).Body.String(), "Entfernen") {
-		t.Fatal("the open page does not list the passkey")
+	if !strings.Contains(wt.rufe("GET", "/tresor/quellen", anna, nil).Body.String(), "2 Geräte eingerichtet") {
+		t.Fatal("the open page does not list the passkeys")
 	}
-	wt.rufe("POST", "/tresor/passkey/weg", anna, url.Values{"id": {"cred-1"}})
-	if len(wt.w.Passkeys.Liste()) != 0 {
+	wt.rufe("POST", "/tresor/passkey/weg", anna, url.Values{"id": {"cred-neu"}})
+	if len(wt.w.Passkeys.Liste()) != 1 {
 		t.Fatal("not removed")
 	}
 	if o := wt.rufe("GET", "/tresor/passkey/optionen", map[string]string{proxyHeader: "s3cret", "Remote-User": "ben"}, nil); o.Code == 200 {
 		t.Fatal("another person gets the options")
+	}
+}
+
+// Closed in the middle of something: the door leads back to the page one
+// wanted, through a wrong password too, and never off this archive but to Homes.
+func TestTheDoorLeadsBackToThePageOneWanted(t *testing.T) {
+	wt := neuesWeb(t)
+	wt.w.PublicURL = "https://archiv.box.test/"
+	wt.oeffnen(t)
+	wt.rufe("POST", "/tresor/abschliessen", anna, url.Values{})
+	for _, ziel := range []string{"/tresor/umfeld?mitte=p-ben", "/tresor/suche?q=Ben+Berg", "/tresor/kante?a=1&b=2", "/tresor/erkannt", pflegePfad, "/nachrichten?mode=full_text", "/messages/7", "/tresor?tab=nahe"} {
+		tuer := ziel
+		if !strings.HasPrefix(ziel, "/tresor?") {
+			rec := wt.rufe("GET", ziel, anna, nil)
+			if tuer = rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || tuer != "/tresor?zurueck="+url.QueryEscape(ziel) {
+				t.Fatalf("%s: %d %q", ziel, rec.Code, tuer)
+			}
+		}
+		feld := `<input type=hidden name=zurueck value="` + esc(ziel) + `">`
+		if body := wt.rufe("GET", tuer, anna, nil).Body.String(); !strings.Contains(body, feld) || !strings.Contains(body, `data-weiter="`+esc(ziel)+`"`) {
+			t.Fatalf("%s: the door does not carry it", ziel)
+		}
+		if rec := wt.rufe("POST", "/tresor/oeffnen", anna, url.Values{"passwort": {"falsch-falsch-falsch"}, "zurueck": {ziel}}); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), feld) {
+			t.Fatalf("%s: lost after a wrong password (%d)", ziel, rec.Code)
+		}
+		if rec := wt.rufe("POST", "/tresor/oeffnen", anna, url.Values{"passwort": {geheim}, "zurueck": {ziel}}); rec.Header().Get("Location") != ziel {
+			t.Fatalf("%s: opened to %q", ziel, rec.Header().Get("Location"))
+		}
+		wt.tt.bereit(t)
+		wt.rufe("POST", "/tresor/abschliessen", anna, url.Values{})
+	}
+	for _, fremd := range []string{"//boese.test/x", `/\boese.test`, `\\boese.test`, "/\t/boese.test", "https://boese.test/", "javascript:alert(1)", "boese.test", "https:/boese.test", "/%2F/../\\x"} {
+		if z := wt.w.weiterNach(fremd); z != "" {
+			t.Errorf("%q leads to %q", fremd, z)
+		}
 	}
 }
 
@@ -858,7 +902,7 @@ func TestQuellenGefaltet(t *testing.T) {
 	for _, want := range []string{`<details id=q-signal><summary><h3>Signal</h3><span class=k>noch nicht eingerichtet</span></summary>`,
 		`<details id=q-mail><summary><h3>E-Mail</h3><span class=k>kein Postfach eingetragen</span></summary>`,
 		`<details id=q-whatsapp><summary><h3>WhatsApp</h3><span class=k>Schlüssel fehlt</span></summary>`,
-		`<details id=q-passkeys><summary><h3>Passkeys für dieses Archiv</h3><span class=k>noch keiner</span></summary>`,
+		`<details id=q-passkeys><summary><h3>Öffnen mit Fingerabdruck</h3><span class=k>noch nicht eingerichtet</span></summary>`,
 		`<section class=quelle id=karte-mail data-live>`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("Quellen lacks %q:\n%s", want, body)

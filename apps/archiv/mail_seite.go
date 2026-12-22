@@ -227,7 +227,7 @@ func (w *Web) aufraeumenLos(rw http.ResponseWriter, r *http.Request) {
 func (w *Web) mailZeigen(rw http.ResponseWriter, r *http.Request) {
 	id := messageID(r.URL.Query().Get("id"))
 	if !w.Tresor.Stand().Bereit || !w.P.Nachrichten.darf(tresor.Nachrichten, tresor.Lesen) || w.Personen == nil || w.Personen.API == nil {
-		http.Redirect(rw, r, "/tresor?m=mail-zu", http.StatusSeeOther)
+		w.archivOderTuer(rw, r) // closed, starting, or not granted
 		return
 	}
 	n, err := w.Personen.API.MailNummer(r.Context(), id)

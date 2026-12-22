@@ -38,7 +38,7 @@ func (w *Web) pflegeZeile(b *strings.Builder) {
 func (w *Web) pflegeGet(rw http.ResponseWriter, r *http.Request) {
 	innen, auf := w.P.Datenpfleger.offen()
 	if !auf {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		zurTuer(rw, r)
 		return
 	}
 	bs := Befunde(innen, w.Umfeld.NetzFuer(innen))

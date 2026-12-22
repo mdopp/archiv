@@ -68,7 +68,7 @@ func kanteFertig(von string) string {
 // page, several are offered, none says so.
 func (w *Web) kanteGet(rw http.ResponseWriter, r *http.Request) {
 	if _, auf := w.P.Stammbaum.offen(); !auf {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		zurTuer(rw, r)
 		return
 	}
 	n := w.Umfeld.Netz()

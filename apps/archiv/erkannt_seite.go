@@ -65,7 +65,7 @@ func (w *Web) erkanntGet(rw http.ResponseWriter, r *http.Request) {
 
 func (w *Web) erkanntSeite(rw http.ResponseWriter, r *http.Request, code int, meldung, fehler string) {
 	if _, auf := w.P.Stammbaum.offen(); !auf {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		zurTuer(rw, r)
 		return
 	}
 	var b strings.Builder
