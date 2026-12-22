@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mdopp/archiv/apps/archiv/tresor"
@@ -389,7 +390,15 @@ func (w *Web) stand(rw http.ResponseWriter, r *http.Request) {
 
 // lage is what the status and the page are made of.
 func (w *Web) lage(st Stand) Lage {
-	return Lage{Person: w.Person, Stand: st, Wartend: wartende(w.Eingang), Briefkasten: briefkastenStand(w.Briefkasten.Post), Protokoll: w.Protokoll,
+	ws, bk := wartende(w.Eingang), briefkastenStand(w.Briefkasten.Post)
+	bytes, fs := bk.bytes, syscall.Statfs_t{}
+	for _, q := range ws {
+		bytes += q.bytes
+	}
+	if syscall.Statfs(w.Eingang.Dir, &fs) != nil {
+		bytes = 0 // the room is not known: no warning about it
+	}
+	return Lage{Person: w.Person, Stand: st, Wartend: ws, Briefkasten: bk, Protokoll: w.Protokoll, Bytes: bytes, Frei: int64(fs.Bavail) * fs.Bsize,
 		Packt: w.packt(), Liefert: w.Postbote.Laeuft(), FehlenSchluessel: w.fehlenSignalSchluessel(), URL: w.PublicURL, Jetzt: time.Now(), Abgleich: w.Abgleich, Umfeld: w.Umfeld}
 }
 
@@ -722,15 +731,7 @@ func (w *Web) briefkastenText() string {
 	if bk.Wartend == 0 {
 		return `<p class=k>Dein Briefkasten ist leer.</p>`
 	}
-	seit := ""
-	if bk.Aeltestes != nil {
-		seit = " (das älteste vom " + datum(*bk.Aeltestes) + ")"
-	}
-	was := "liegt 1 Paket mit neuen Nachrichten"
-	if bk.Wartend > 1 {
-		was = fmt.Sprintf("liegen %d Pakete mit neuen Nachrichten", bk.Wartend)
-	}
-	return fmt.Sprintf(`<p>In deinem Briefkasten %s%s. Wenn du das Archiv öffnest, kommen sie hinein.</p>`, was, seit)
+	return `<p class=k>` + anzahl(bk.Wartend, "Paket mit neuen Nachrichten wartet", "Pakete mit neuen Nachrichten warten") + ` verschlüsselt. Das ist normal: Beim nächsten Öffnen kommt alles von selbst ins Archiv.</p>`
 }
 
 func anzahl(n int, eins, mehr string) string {

@@ -332,15 +332,12 @@ func TestSignalBackupsWaitingAreSaid(t *testing.T) {
 	}
 
 	lage := Lage{Person: "anna", Stand: Stand{Zustand: Verschlossen}, Wartend: wartende(wt.w.Eingang), Protokoll: wt.w.Protokoll, URL: "https://archiv.example"}
-	ankunft := *lage.Wartend["signal"].AeltesteSeit
-	lage.Jetzt = ankunft.Add(48 * time.Hour)
-	if s := statusBauen(lage); len(s.Findings) != 0 {
-		t.Fatalf("two days: %+v", s.Findings)
+	lage.Jetzt = lage.Wartend["signal"].AeltesteSeit.Add(73 * time.Hour) // waiting is normal: said in detail, no finding
+	if s := statusBauen(lage); len(s.Findings) != 0 || !strings.Contains(s.Detail, "1 Signal-Sicherung wartet im Eingang") {
+		t.Fatalf("three days closed: %+v", s)
 	}
-	lage.Jetzt = ankunft.Add(73 * time.Hour)
-	s := statusBauen(lage)
-	if len(s.Findings) != 1 || !strings.HasPrefix(s.Findings[0].Detail, "Dein Archiv ist zu, 1 Signal-Sicherung wartet seit") || !strings.Contains(s.Findings[0].Fix, "Öffne dein Archiv") {
-		t.Fatalf("three days closed: %+v", s.Findings)
+	if l := wt.w.lage(lage.Stand); l.Bytes != 5 || l.Frei <= 0 {
+		t.Fatalf("what waits and the room left: %d, %d", l.Bytes, l.Frei)
 	}
 	lage.Stand = Stand{Zustand: Offen, Bereit: true}
 	if s := statusBauen(lage); len(s.Findings) != 0 {

@@ -284,7 +284,8 @@ Each backup holds the whole history: msgvault keys a message by its
 author's Signal id and its sent time, so the daily backup adds only what
 is new and updates edits and reactions. While the vault stays closed, every
 night's backup waits in the inbox (each the size of the whole Signal
-history); after three days the status says so. Reading one needs its
+history); that is normal, and the status speaks up only when the room runs
+out (below). Reading one needs its
 decrypted size free on `/data` (the work folder is inside the vault) for
 a few minutes.
 
@@ -1487,10 +1488,10 @@ suggestion until the person taps (owner 2026-11-11).
 `letzter_fehler{am, quelle, datei, satz}`, `packt`, `liefert`, `umfeld_am`
 (when the net was last computed: a time, nothing of the net)
 (`zahlen.signal`, `zahlen.whatsapp`: new messages of a direct import).
-Findings (gelb): packets waiting more than three days while the archive is
-not open („Dein Archiv ist seit … zu, X Pakete mit neuen Nachrichten
-warten.“), Signal backups waiting more than three days while it is closed
-(„Dein Archiv ist zu, X Signal-Sicherungen warten seit …“), a backup
+Packets and backups that wait for the opening are normal and in `detail`
+only, however long they wait. Findings (gelb): the waiting files are over
+1 GB and over a quarter of the room they could take (theirs and what is
+free) while the vault is closed („Für dein Archiv warten X GB …“), a backup
 waiting three days for an archive not set up, an error with its fix,
 missing keys while backups wait, msgvault not starting. The record lives
 beside it in `/data/archiv-stand.json`.

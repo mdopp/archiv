@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -25,11 +27,13 @@ type befund struct {
 type quelleStatus struct {
 	Wartend      int        `json:"wartend"`
 	AeltesteSeit *time.Time `json:"aelteste_seit,omitempty"`
+	bytes        int64
 }
 
 type briefkastenStatus struct {
 	Wartend   int        `json:"wartend"`
 	Aeltestes *time.Time `json:"aeltestes,omitempty"`
+	bytes     int64
 }
 
 type statusDatei struct {
@@ -69,6 +73,7 @@ func wartende(e *Eingang) map[string]quelleStatus {
 		}
 		qs := quelleStatus{Wartend: len(l)}
 		for _, d := range l {
+			qs.bytes += d.Groesse
 			if qs.AeltesteSeit == nil || d.Seit.Before(*qs.AeltesteSeit) {
 				s := d.Seit
 				qs.AeltesteSeit = &s
@@ -82,6 +87,11 @@ func wartende(e *Eingang) map[string]quelleStatus {
 func briefkastenStand(post string) briefkastenStatus {
 	p := Pakete(post)
 	s := briefkastenStatus{Wartend: len(p)}
+	for _, name := range p {
+		if fi, err := os.Stat(filepath.Join(post, name)); err == nil {
+			s.bytes += fi.Size()
+		}
+	}
 	if len(p) > 0 {
 		if t, ok := paketZeit(p[0]); ok {
 			s.Aeltestes = &t
@@ -105,6 +115,7 @@ type Lage struct {
 	Jetzt            time.Time
 	Abgleich         *Abgleich
 	Umfeld           *Umfeld
+	Bytes, Frei      int64 // what waits, and the room left where it waits
 }
 
 // DreimalRot: after this many failures in a row of the same file with the
@@ -112,7 +123,7 @@ type Lage struct {
 const DreimalRot = 3
 
 func statusBauen(l Lage) statusDatei {
-	ein, fehler, zuSeit := l.Protokoll.Kopie()
+	ein, fehler, _ := l.Protokoll.Kopie()
 	st := l.Stand
 	s := statusDatei{At: l.Jetzt.Format(time.RFC3339), Person: l.Person, Zustand: st.Zustand, Bereit: st.Bereit,
 		Wartend: l.Wartend, Briefkasten: l.Briefkasten, LetztesPaket: l.Protokoll.Pakete(), LetzterImport: ein,
@@ -169,18 +180,10 @@ func statusBauen(l Lage) statusDatei {
 	}
 	s.Detail = strings.Join(teile, "; ")
 
-	// packets waiting longer than three days while the archive is not open
-	if st.Zustand != Offen && l.Briefkasten.Wartend > 0 && l.Briefkasten.Aeltestes != nil && l.Jetzt.Sub(*l.Briefkasten.Aeltestes) > wartenZuLange {
-		pakete := anzahl(l.Briefkasten.Wartend, "Paket mit neuen Nachrichten wartet", "Pakete mit neuen Nachrichten warten")
-		detail := fmt.Sprintf("Dein Archiv ist zu, %s seit %s.", pakete, datum(*l.Briefkasten.Aeltestes))
-		if zuSeit != nil {
-			detail = fmt.Sprintf("Dein Archiv ist seit %s zu, %s.", datum(*zuSeit), pakete)
-		}
-		s.Findings = append(s.Findings, befund{Severity: "gelb", Detail: detail, Fix: "Öffne dein Archiv " + wo + " mit deinem Archiv-Passwort; dann übernimmt es die Pakete."})
-	}
-	if st.Zustand == Verschlossen && signal.Wartend > 0 && signal.AeltesteSeit != nil && l.Jetzt.Sub(*signal.AeltesteSeit) > wartenZuLange {
-		s.Findings = append(s.Findings, befund{Severity: "gelb", Detail: fmt.Sprintf("Dein Archiv ist zu, %s seit %s.", anzahl(signal.Wartend, "Signal-Sicherung wartet", "Signal-Sicherungen warten"), datum(*signal.AeltesteSeit)),
-			Fix: "Öffne dein Archiv " + wo + " mit deinem Archiv-Passwort; dann liest es die Sicherungen ein."})
+	// waiting is normal; only when what waits takes over a quarter of the room it could have must the person open
+	if st.Zustand == Verschlossen && l.Bytes > 1<<30 && l.Bytes > l.Frei/3 {
+		s.Findings = append(s.Findings, befund{Severity: "gelb", Detail: fmt.Sprintf("Für dein Archiv warten %d GB verschlüsselt auf der Box, und der Platz wird knapp.", l.Bytes>>30),
+			Fix: "Öffne dein Archiv " + wo + " einmal. Dann übernimmt es alles, und der Platz wird wieder frei."})
 	}
 	if st.Zustand == Uneingerichtet && signal.Wartend > 0 && signal.AeltesteSeit != nil && l.Jetzt.Sub(*signal.AeltesteSeit) > wartenZuLange {
 		s.Findings = append(s.Findings, befund{Severity: "gelb", Detail: fmt.Sprintf("Dein Archiv ist noch nicht eingerichtet, %s.", anzahl(signal.Wartend, "Sicherung wartet", "Sicherungen warten")),
