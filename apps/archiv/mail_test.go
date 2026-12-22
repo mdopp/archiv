@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -113,6 +114,11 @@ func neuerMailholer(t *testing.T, host, passwort string) *mhTest {
 		return ImapVerbinden(ctx, z)
 	}
 	return mt
+}
+
+// imapJSON is a mailbox as it was stored before several were possible.
+func imapJSON(host, benutzer, passwort string) ([]byte, error) {
+	return json.Marshal(imapZugang{Host: host, Benutzer: benutzer, Passwort: passwort})
 }
 
 // mails opens every packet and returns its Maildir entries, per packet.

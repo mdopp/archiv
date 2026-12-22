@@ -131,6 +131,12 @@ type Web struct {
 	Now         func() time.Time
 }
 
+func (w *Web) geaendert() {
+	if w.Geaendert != nil {
+		w.Geaendert()
+	}
+}
+
 type sitzungArt int
 
 const (
@@ -558,9 +564,7 @@ func (w *Web) signal(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Postbote.NeuerSignalSchluessel()
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m=signal", http.StatusSeeOther)
 }
 
@@ -585,9 +589,7 @@ func (w *Web) whatsapp(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Postbote.NeuerWASchluessel()
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m=whatsapp", http.StatusSeeOther)
 }
 

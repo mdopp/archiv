@@ -148,12 +148,6 @@ func (b *Briefkasten) now() time.Time {
 	return time.Now()
 }
 
-func (b *Briefkasten) geaendert() {
-	if b.Geaendert != nil {
-		b.Geaendert()
-	}
-}
-
 // Lauf packs until ctx ends: at once, then every Takt.
 func (b *Briefkasten) Lauf(ctx context.Context) {
 	takt := b.Takt

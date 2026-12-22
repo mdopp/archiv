@@ -514,17 +514,22 @@ func (u *Umfeld) Verbergen(innen Innen, id, art string) error {
 
 // Beantworten keeps the answer about x and y in the open vault (fragen.go).
 func (u *Umfeld) Beantworten(innen Innen, x, y, art string) (Frage, error) {
+	return behalten(u, innen, fachAntworten, func(n *Netz) (Frage, map[string]antwort, error) { return n.Beantworten(x, y, art) })
+}
+
+// behalten writes to d in the open vault what tu changed in the net.
+func behalten[A any](u *Umfeld, innen Innen, d Fach, tu func(n *Netz) (Frage, map[string]A, error)) (Frage, error) {
 	u.halt.Lock()
 	defer u.halt.Unlock()
 	n := u.Netz()
 	if n == nil {
 		return Frage{}, errUmfeldZu
 	}
-	f, alle, err := n.Beantworten(x, y, art)
+	f, alle, err := tu(n)
 	if err != nil {
 		return f, err
 	}
-	return f, innen.jsonSchreiben(fachAntworten, alle)
+	return f, innen.jsonSchreiben(d, alle)
 }
 
 // Eintragen keeps in the open vault what Homes wrote of the answer key.
@@ -544,47 +549,25 @@ func (u *Umfeld) Eintragen(innen Innen, key string, e *Eingetragen) error {
 
 // Vergessen drops the answer about the pair key from the open vault.
 func (u *Umfeld) Vergessen(innen Innen, key string) error {
-	u.halt.Lock()
-	defer u.halt.Unlock()
-	n := u.Netz()
-	if n == nil {
-		return errUmfeldZu
-	}
-	alle, err := n.Vergessen(key)
-	if err != nil {
-		return err
-	}
-	return innen.jsonSchreiben(fachAntworten, alle)
+	_, err := behalten(u, innen, fachAntworten, func(n *Netz) (f Frage, alle map[string]antwort, err error) {
+		alle, err = n.Vergessen(key)
+		return f, alle, err
+	})
+	return err
 }
 
 // Einordnen keeps the person's category of the group id in the open vault (gruppen.go).
 func (u *Umfeld) Einordnen(innen Innen, id, kat string) (Frage, error) {
-	u.halt.Lock()
-	defer u.halt.Unlock()
-	n := u.Netz()
-	if n == nil {
-		return Frage{}, errUmfeldZu
-	}
-	f, alle, err := n.Einordnen(id, kat)
-	if err != nil {
-		return f, err
-	}
-	return f, innen.jsonSchreiben(fachGruppen, alle)
+	return behalten(u, innen, fachGruppen, func(n *Netz) (Frage, map[string]gruppenAntwort, error) { return n.Einordnen(id, kat) })
 }
 
 // Ausordnen drops the category of the group id from the open vault.
 func (u *Umfeld) Ausordnen(innen Innen, id string) error {
-	u.halt.Lock()
-	defer u.halt.Unlock()
-	n := u.Netz()
-	if n == nil {
-		return errUmfeldZu
-	}
-	alle, err := n.Ausordnen(id)
-	if err != nil {
-		return err
-	}
-	return innen.jsonSchreiben(fachGruppen, alle)
+	_, err := behalten(u, innen, fachGruppen, func(n *Netz) (f Frage, alle map[string]gruppenAntwort, err error) {
+		alle, err = n.Ausordnen(id)
+		return f, alle, err
+	})
+	return err
 }
 
 // Angelegt keeps in the open vault what f did to the persons made by hand
@@ -608,15 +591,5 @@ func (u *Umfeld) Angelegt(innen Innen, f func(n *Netz) (map[string]antwort, map[
 
 // Festlegen keeps the relation of x and y the edge page set, asked or not (kante.go).
 func (u *Umfeld) Festlegen(innen Innen, x, y, art string) (Frage, error) {
-	u.halt.Lock()
-	defer u.halt.Unlock()
-	n := u.Netz()
-	if n == nil {
-		return Frage{}, errUmfeldZu
-	}
-	f, alle, err := n.Festlegen(x, y, art)
-	if err != nil {
-		return f, err
-	}
-	return f, innen.jsonSchreiben(fachAntworten, alle)
+	return behalten(u, innen, fachAntworten, func(n *Netz) (Frage, map[string]antwort, error) { return n.Festlegen(x, y, art) })
 }

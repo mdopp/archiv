@@ -101,23 +101,24 @@ func woerterLesen(b []byte) (*woerterbuch, error) {
 		musterArten: map[string][]string{}, von: map[string]bool{}, ueber: map[string]bool{}, ex: map[string]bool{}, und: map[string]bool{},
 		mein: map[string]bool{}, partner: map[string]bool{}, wir: map[string]bool{}}
 	formen := map[string]bool{}
-	imFilter := true // a word of beziehung or gruppe is a form of msgvault's filter; a name pattern's never
-	worte := func(eintrag map[string]any, schluessel string) ([]string, error) {
-		var out []string
+	imFilter := true                                                                    // a word of beziehung or gruppe is a form of msgvault's filter; a name pattern's never
+	worte := func(eintrag map[string]any, schluessel string, je func(v string)) error { // je: every word, each form it is looked up by
 		for sprache, v := range eintrag {
 			if sprache == schluessel {
 				continue
 			}
 			liste, ok := v.([]any)
 			if !ok {
-				return nil, fmt.Errorf("%v %s: eine Liste von Wörtern erwartet", eintrag[schluessel], sprache)
+				return fmt.Errorf("%v %s: eine Liste von Wörtern erwartet", eintrag[schluessel], sprache)
 			}
 			for _, x := range liste {
 				s, ok := x.(string)
 				if !ok || !nurWort.MatchString(s) {
-					return nil, fmt.Errorf("%v %s: „%v“ ist kein einzelnes Wort", eintrag[schluessel], sprache, x)
+					return fmt.Errorf("%v %s: „%v“ ist kein einzelnes Wort", eintrag[schluessel], sprache, x)
 				}
-				out = append(out, s)
+				for _, v := range vergleiche(s) {
+					je(v)
+				}
 				if !imFilter {
 					continue
 				}
@@ -126,23 +127,22 @@ func woerterLesen(b []byte) (*woerterbuch, error) {
 				}
 			}
 		}
-		return out, nil
+		return nil
+	}
+	dazu := func(ziel map[string][]string, art string) func(v string) {
+		return func(v string) {
+			if !slices.Contains(ziel[v], art) {
+				ziel[v] = append(ziel[v], art)
+			}
+		}
 	}
 	for _, e := range f.Beziehung {
 		art, _ := e["art"].(string)
 		if !slices.Contains(familienArten, art) {
 			return nil, fmt.Errorf("beziehung: „%s“ ist keine Art der Fragen (%s)", art, strings.Join(familienArten, ", "))
 		}
-		ws, err := worte(e, "art")
-		if err != nil {
+		if err := worte(e, "art", dazu(w.arten, art)); err != nil {
 			return nil, err
-		}
-		for _, s := range ws {
-			for _, v := range vergleiche(s) {
-				if !slices.Contains(w.arten[v], art) {
-					w.arten[v] = append(w.arten[v], art)
-				}
-			}
 		}
 	}
 	for i, e := range f.Gruppe {
@@ -151,16 +151,12 @@ func woerterLesen(b []byte) (*woerterbuch, error) {
 			return nil, fmt.Errorf("gruppe: „%s“ ist keine Kategorie (%s)", kat, strings.Join(kategorien, ", "))
 		}
 		w.rang[kat] = i
-		ws, err := worte(e, "kategorie")
-		if err != nil {
-			return nil, err
-		}
-		for _, s := range ws {
-			for _, v := range vergleiche(s) {
-				if _, da := w.gruppen[v]; !da {
-					w.gruppen[v] = kat
-				}
+		if err := worte(e, "kategorie", func(v string) {
+			if _, da := w.gruppen[v]; !da {
+				w.gruppen[v] = kat
 			}
+		}); err != nil {
+			return nil, err
 		}
 	}
 	for _, s := range f.NichtImNamen {
@@ -188,16 +184,8 @@ func woerterLesen(b []byte) (*woerterbuch, error) {
 		if !slices.Contains(arten, art) {
 			return nil, fmt.Errorf("namensmuster: „%s“ ist keine Art der Fragen (%s)", art, strings.Join(arten, ", "))
 		}
-		ws, err := worte(e, "art")
-		if err != nil {
+		if err := worte(e, "art", dazu(w.musterArten, art)); err != nil {
 			return nil, err
-		}
-		for _, s := range ws {
-			for _, v := range vergleiche(s) {
-				if !slices.Contains(w.musterArten[v], art) {
-					w.musterArten[v] = append(w.musterArten[v], art)
-				}
-			}
 		}
 	}
 	if err := w.paareLesen(f.Paare.Mein, f.Paare.Partner, f.Paare.Wir); err != nil {

@@ -104,9 +104,7 @@ func (w *Web) imap(rw http.ResponseWriter, r *http.Request) {
 	if w.Mailholer != nil {
 		w.Mailholer.NeuerSchluessel()
 	}
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m=imap#karte-mail", http.StatusSeeOther)
 }
 
@@ -147,9 +145,7 @@ func (w *Web) imapWeg(rw http.ResponseWriter, r *http.Request) {
 	if innen, auf := w.P.Importe.offen(); auf && w.Aufraeumer != nil {
 		w.Aufraeumer.Vergessen(innen, id)
 	}
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m=imap-weg#karte-mail", http.StatusSeeOther)
 }
 
@@ -202,9 +198,7 @@ func (w *Web) aufraeumenEinstellen(rw http.ResponseWriter, r *http.Request) {
 	if an {
 		m = "aufr-an"
 	}
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m="+m+"#karte-mail", http.StatusSeeOther)
 }
 
@@ -224,9 +218,7 @@ func (w *Web) aufraeumenLos(rw http.ResponseWriter, r *http.Request) {
 		w.antwort(rw, r, http.StatusInternalServerError, "", saysSpeichernFehler)
 		return
 	}
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m=aufr-los#karte-mail", http.StatusSeeOther)
 }
 
