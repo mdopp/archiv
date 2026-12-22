@@ -179,6 +179,15 @@ the password is unfolded.
   removed on the open page. Needs a passkey store with PRF (Google Password
   Manager and iCloud Keychain have it; others may not — the page says so).
 
+- **What guards the door.** After five wrong passwords in a row the next
+  waits a minute, then two, four, eight, at most fifteen (in memory; the
+  fingerprint opens meanwhile). A form another site posts is refused by its
+  Origin, or without one by Sec-Fetch-Site. The pages' Content-Security-
+  Policy lets only their own scripts run (by hash), no other site load,
+  receive or frame them; the door's forms lead here and to Homes. A page's
+  own live fetches (`X-Archiv-Live`) are not use: an open tab does not keep
+  the vault open. Neither password nor secret is logged (`tuer_test.go`).
+
 **Back to where one was.** A page asked for while the vault is closed (a
 link, a search, a page left open when it closed) leads to
 `/tresor?zurueck=<that page>`; the opening forms carry it, through a wrong
