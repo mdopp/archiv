@@ -378,19 +378,32 @@ func TestStatusSaysWaitingPacketsAndErrors(t *testing.T) {
 	prot.Zu(time.Date(2026, 9, 30, 18, 0, 0, 0, time.UTC))
 	lage := Lage{Person: "anna", Stand: Stand{Zustand: Verschlossen}, Wartend: w, Briefkasten: bk, Protokoll: prot, URL: "https://archiv.dopp.cloud"}
 
-	lage.Jetzt = tag.Add(48 * time.Hour) // two days: no finding yet
-	if s := statusBauen(lage); len(s.Findings) != 0 || s.Briefkasten.Wartend != 2 || s.Zustand != Verschlossen {
-		t.Fatalf("two days: %+v", s)
+	// waiting is normal, however long; only what fills the room is said
+	const gb = 1 << 30
+	for _, x := range []struct {
+		was         string
+		seit        time.Duration
+		bytes, frei int64
+		befunde     int
+	}{{"two days", 48 * time.Hour, 0, 0, 0}, {"three months, room enough", 90 * 24 * time.Hour, 20 * gb, 500 * gb, 0},
+		{"a small file on a full disk", time.Hour, gb / 2, 0, 0}, {"a quarter of the room", time.Hour, 20 * gb, 60 * gb, 0}, {"more than a quarter", time.Hour, 20 * gb, 59 * gb, 1}} {
+		lage.Jetzt, lage.Bytes, lage.Frei = tag.Add(x.seit), x.bytes, x.frei
+		s := statusBauen(lage)
+		if len(s.Findings) != x.befunde || s.Briefkasten.Wartend != 2 || s.Zustand != Verschlossen {
+			t.Fatalf("%s: %+v", x.was, s)
+		}
+		if x.befunde == 1 && (s.Findings[0].Severity != "gelb" || s.Findings[0].Detail != "Für dein Archiv warten 20 GB verschlüsselt auf der Box, und der Platz wird knapp.") {
+			t.Fatalf("%s: %+v", x.was, s.Findings)
+		}
 	}
-	lage.Jetzt = tag.Add(73 * time.Hour)
-	s := statusBauen(lage)
-	if len(s.Findings) != 1 || s.Findings[0].Severity != "gelb" || s.Findings[0].Detail != "Dein Archiv ist seit 30.09.2026 18:00 zu, 2 Pakete mit neuen Nachrichten warten." {
-		t.Fatalf("three days: %+v", s.Findings)
+	if n := w["signal"].bytes + bk.bytes; n != 7 { // the 5 bytes in the inbox, the two packets, not the unfinished one
+		t.Fatalf("%d bytes wait", n)
 	}
 	lage.Stand = Stand{Zustand: Offen, Bereit: true} // open: delivering is the Postbote's business
 	if s := statusBauen(lage); len(s.Findings) != 0 {
 		t.Fatalf("open: %+v", s.Findings)
 	}
+	lage.Bytes = 0
 	lage.Stand, lage.FehlenSchluessel = Stand{Zustand: Verschlossen}, true
 	lage.Jetzt = tag
 	if s := statusBauen(lage); len(s.Findings) != 1 || !strings.Contains(s.Findings[0].Fix, "Schlüssel") {
@@ -398,7 +411,7 @@ func TestStatusSaysWaitingPacketsAndErrors(t *testing.T) {
 	}
 	lage.FehlenSchluessel = false
 	prot.Fehlschlag(Fehler{Am: tag, Quelle: "signal", Datei: "signal-1.backup", Satz: saysSignalFalsch})
-	s = statusBauen(lage)
+	s := statusBauen(lage)
 	if len(s.Findings) != 1 || s.Findings[0].Detail != saysSignalFalsch || !strings.Contains(s.Findings[0].Fix, "neu ein") || s.LetzterFehler == nil {
 		t.Fatalf("error: %+v", s)
 	}

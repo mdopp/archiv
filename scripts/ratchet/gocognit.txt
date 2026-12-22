@@ -16,6 +16,6 @@
 31 apps/archiv/postbote.go: main.(*Postbote).Runde
 32 apps/archiv/postbote.go: main.(*Postbote).Zustellen
 35 apps/archiv/seite.go: main.(*Web).kontakteKarte
-51 apps/archiv/status.go: main.statusBauen
+47 apps/archiv/status.go: main.statusBauen
 34 apps/archiv/umfeld.go: main.(*Umfeld).Runde
 82 apps/archiv/woerter.go: main.woerterLesen
