@@ -40,7 +40,7 @@ const (
 	saysTelefonFormat = "Gib deine Nummer mit Ländervorwahl ein, zum Beispiel +49 151 2345678."
 	saysIMAPFehlt     = "Für die E-Mail braucht das Archiv Server, Benutzername und App-Passwort."
 	saysIMAPPort      = "Der Port ist eine Zahl zwischen 1 und 65535, meist 993. Lass das Feld leer, dann nimmt das Archiv 993."
-	saysZu            = "Das Archiv ist abgeschlossen. Öffne es zuerst, dann kannst du Schlüssel hinterlegen."
+	saysZu            = "Dein Archiv hat sich inzwischen abgeschlossen. Öffne es, dann machst du hier weiter."
 )
 
 var errFormat = errors.New("format")

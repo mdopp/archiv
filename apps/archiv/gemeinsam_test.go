@@ -128,7 +128,7 @@ func TestPersonSuchenSeite(t *testing.T) {
 		t.Fatalf("the search on top does not find the person:\n%s", page)
 	}
 	wt.w.Tresor.Abschliessen(t.Context(), "test")
-	if rec := wt.rufe("GET", "/tresor/umfeld?suche=Fritz", anna, nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tresor" {
+	if rec := wt.rufe("GET", "/tresor/umfeld?suche=Fritz", anna, nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tresor?zurueck="+url.QueryEscape("/tresor/umfeld?suche=Fritz") {
 		t.Fatalf("closed: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }

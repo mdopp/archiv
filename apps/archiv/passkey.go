@@ -36,9 +36,10 @@ import (
 // (userVerification: required). The password stays the way in when the
 // phone is gone. While the vault is open, the box can read it either way.
 //
-// A passkey is added when a closed vault is opened with the password and
-// „Künftig mit Passkey öffnen“ is ticked: the password just opened the
-// vault, so it is the right one to keep.
+// A passkey is added right after the password opened the vault, on the
+// person's tap: the page still holds the password that just opened it,
+// wraps it itself and sends only the result (tuer.go), so the box keeps
+// nothing for it and never sees that passkey's secret then.
 
 type passkeyEintrag struct {
 	ID      string    `json:"id"`   // the credential id, base64url
@@ -99,18 +100,11 @@ func passkeySchluessel(prf, salt []byte, id string) (cipher.AEAD, error) {
 	return cipher.NewGCM(b)
 }
 
-// Hinzufuegen wraps the password for one passkey.
-func (p *Passkeys) Hinzufuegen(id, name string, salt, prf, pw []byte, am time.Time) error {
-	if id == "" || len(salt) < 16 {
-		return errors.New("Passkey ohne Kennung oder Salz")
+// Hinzufuegen keeps e, in the place of one with the same id.
+func (p *Passkeys) Hinzufuegen(e passkeyEintrag) error {
+	if e.ID == "" || len(e.ID) > 2048 || len(e.Salt) != 32 || len(e.Nonce) != 12 || len(e.Wrapped) <= 16 || len(e.Wrapped) > 4096 {
+		return errors.New("Passkey unvollständig")
 	}
-	g, err := passkeySchluessel(prf, salt, id)
-	if err != nil {
-		return err
-	}
-	nonce := make([]byte, g.NonceSize())
-	rand.Read(nonce)
-	e := passkeyEintrag{ID: id, Name: name, Salt: salt, Nonce: nonce, Wrapped: g.Seal(nil, nonce, pw, []byte(id)), Am: am}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	l, err := p.laden()
@@ -119,7 +113,7 @@ func (p *Passkeys) Hinzufuegen(id, name string, salt, prf, pw []byte, am time.Ti
 	}
 	out := l[:0]
 	for _, x := range l {
-		if x.ID != id {
+		if x.ID != e.ID {
 			out = append(out, x)
 		}
 	}
@@ -170,9 +164,8 @@ func b64lesen(s string) []byte {
 }
 
 const (
-	saysPasskeyFalsch    = "Mit diesem Passkey ließ sich das Archiv nicht öffnen. Öffne es mit deinem Archiv-Passwort."
-	saysPasskeyNeu       = "Das Archiv ist offen. Ab jetzt öffnet es dieser Passkey."
-	saysPasskeyKannNicht = "Dein Archiv ist offen, aber dieser Passkey kann das Archiv nicht öffnen: dein Passkey-Speicher unterstützt die nötige Erweiterung (PRF) nicht. Probier es mit dem Passkey-Speicher von Google oder Apple."
+	saysPasskeyFalsch    = "Mit diesem Fingerabdruck ließ sich das Archiv nicht öffnen. Nimm dein Archiv-Passwort."
+	saysPasskeyKannNicht = "Dieses Gerät kann das leider nicht. Dein Archiv ist trotzdem offen; nächstes Mal nimmst du wieder das Archiv-Passwort."
 )
 
 // passkeyOptionen: what the page needs for WebAuthn — the rpId (this host),
@@ -203,24 +196,19 @@ func (w *Web) passkeyOptionen(rw http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// passkeyNachOeffnen stores a new passkey after the password opened a
-// closed vault; the sentence for the page, or "".
-func (w *Web) passkeyNachOeffnen(r *http.Request, pw []byte) string {
-	id := r.PostFormValue("pk_id")
-	if id == "" {
-		return ""
-	}
-	if r.PostFormValue("pk_prf") == "" {
-		return saysPasskeyKannNicht
-	}
-	salt, prf := b64lesen(r.PostFormValue("pk_salt")), b64lesen(r.PostFormValue("pk_prf"))
-	defer nullen(prf)
-	name := "Passkey vom " + time.Now().Local().Format("02.01.2006 15:04")
-	if err := w.Passkeys.Hinzufuegen(id, name, salt, prf, pw, time.Now()); err != nil {
+// passkeyNeu keeps the passkey the page made after the opening (tuer.go).
+func (w *Web) passkeyNeu(rw http.ResponseWriter, r *http.Request) {
+	jetzt := w.jetzt()
+	e := passkeyEintrag{ID: r.PostFormValue("id"), Name: "Eingerichtet am " + datum(jetzt), Salt: b64lesen(r.PostFormValue("salt")),
+		Nonce: b64lesen(r.PostFormValue("nonce")), Wrapped: b64lesen(r.PostFormValue("wrapped")), Am: jetzt}
+	if w.Tresor.Stand().Zustand != Offen {
+		jsonFehler(rw, http.StatusLocked, saysZu)
+	} else if err := w.Passkeys.Hinzufuegen(e); err != nil {
 		log.Printf("archiv: passkey speichern: %v", err)
-		return saysSpeichernFehler
+		jsonFehler(rw, http.StatusBadRequest, saysSpeichernFehler)
+	} else {
+		rw.WriteHeader(http.StatusNoContent)
 	}
-	return saysPasskeyNeu
 }
 
 func (w *Web) oeffnenPasskey(rw http.ResponseWriter, r *http.Request) {
@@ -235,7 +223,7 @@ func (w *Web) oeffnenPasskey(rw http.ResponseWriter, r *http.Request) {
 	}
 	switch err := w.Tresor.Oeffnen(r.Context(), pw, w.Freigaben.ausFormular(r)); {
 	case err == nil:
-		http.Redirect(rw, r, cmp.Or(w.zurueckNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
+		http.Redirect(rw, r, cmp.Or(w.weiterNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
 	case errors.Is(err, ErrFalschesPasswort):
 		w.antwort(rw, r, http.StatusForbidden, "", saysPasskeyFalsch)
 	default:
@@ -260,13 +248,13 @@ func (w *Web) passkeyWeg(rw http.ResponseWriter, r *http.Request) {
 // passkeyKarte lists the passkeys while open.
 func (w *Web) passkeyKarte(b *strings.Builder, qa quelleAuf) {
 	l := w.Passkeys.Liste()
-	quelleKopf(b, qa, "passkeys", "Passkeys für dieses Archiv", map[bool]string{true: "noch keiner", false: anzahl(len(l), "Passkey", "Passkeys")}[len(l) == 0])
+	quelleKopf(b, qa, "passkeys", "Öffnen mit Fingerabdruck", map[bool]string{true: "noch nicht eingerichtet", false: anzahl(len(l), "Gerät", "Geräte") + " eingerichtet"}[len(l) == 0])
 	if len(l) == 0 {
-		b.WriteString(`<p class=k>Noch keiner. Beim nächsten Öffnen mit dem Archiv-Passwort kannst du „Künftig mit Passkey öffnen“ ankreuzen.</p>` + quelleEnde)
+		b.WriteString(`<p class=k>Schließ das Archiv ab und öffne es mit dem Archiv-Passwort. Danach fragt es dich, ob du den Fingerabdruck einrichten willst.</p>` + quelleEnde)
 		return
 	}
 	for _, e := range l {
 		fmt.Fprintf(b, `<form method=post action="/tresor/passkey/weg" class=zeile><input type=hidden name=id value="%s"><span>%s</span>%s</form>`, esc(e.ID), esc(e.Name), knopf("Entfernen", "Entferne …", "k"))
 	}
-	b.WriteString(`<p class=k>Das Archiv-Passwort bleibt der Weg hinein, wenn das Handy weg ist.</p>` + quelleEnde)
+	b.WriteString(`<p class=k>Noch ein Gerät? Öffne das Archiv dort mit dem Archiv-Passwort, dann fragt es dich. Das Passwort bleibt der Weg hinein, wenn das Handy weg ist.</p>` + quelleEnde)
 }

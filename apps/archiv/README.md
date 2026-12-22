@@ -148,23 +148,42 @@ the features still run in this process).
   person's request is in the protocol inside the real gocryptfs vault and
   that no protocol name lies in the cipher folder.
 
-### Opening with a passkey
+### Opening with a fingerprint (a passkey)
 
 A passkey can open the vault instead of the typed password (WebAuthn's PRF
-extension; see `passkey.go`). Ticking „Künftig mit Passkey öffnen“ when
-opening a closed vault with the password creates a passkey for this site
-(user verification required) and asks it for a secret for a random salt;
-the box keeps the password encrypted under HKDF(secret) with AES-GCM in
-`/data/schluessel/passkeys.json`. „Mit Passkey öffnen“ asks the passkey for
-the same secret and the box unwraps the password and opens the vault. The
-box does not verify WebAuthn signatures: it grants nothing by itself, only
-the secret unwraps, and the browser gives it only to this site after a
-fingerprint or PIN. The password stays the way in without the phone; a
-passkey can be removed on the open page. Once a passkey is there, „Mit
-Passkey öffnen“ is the closed page's first button and the password form
-the second („oder mit dem Archiv-Passwort“, no autofocus). Needs a passkey store with PRF
-(Google Password Manager and iCloud Keychain have it; others may not — the
-page says so).
+extension; see `passkey.go`, the closed page and its script `tuer.go`).
+Once there is one, „Mit Fingerabdruck öffnen“ is the closed page's one
+button and the password form is folded behind „Mit dem Archiv-Passwort
+öffnen“; without WebAuthn in the browser, or after a refused fingerprint,
+the password is unfolded.
+
+- **Setting it up.** An opening with the password posts in the background
+  and the page then offers „Nächstes Mal mit Fingerabdruck?“. On „Ja,
+  einrichten“ it makes a passkey for this site (user verification
+  required), asks it for a secret for a random salt, encrypts the password
+  that just opened the vault under HKDF(secret) with AES-GCM **in the
+  page**, and sends only the result; the box keeps it in
+  `/data/schluessel/passkeys.json`, and only while the vault is open. The
+  box therefore holds no password for the offer, and the typed one lives
+  only in that page until it is left. „Nicht jetzt“ holds for 30 days on
+  that device (localStorage; opening the card „Öffnen mit Fingerabdruck“
+  under Quellen ends it). A second device is set up the same way.
+- **Opening.** The page asks the passkey for the same secret and the box
+  unwraps the password and opens the vault. The box does not verify
+  WebAuthn signatures: it grants nothing by itself, only the secret
+  unwraps, and the browser gives it only to this site after a fingerprint
+  or PIN. Never without a tap: no opening by itself.
+- The format is the one of 2026-11-02; passkeys made before go on opening
+  (`TestTheFingerprintOpensTheVault`).
+- The password stays the way in without the phone; a passkey can be
+  removed on the open page. Needs a passkey store with PRF (Google Password
+  Manager and iCloud Keychain have it; others may not — the page says so).
+
+**Back to where one was.** A page asked for while the vault is closed (a
+link, a search, a page left open when it closed) leads to
+`/tresor?zurueck=<that page>`; the opening forms carry it, through a wrong
+password too, and lead back there. Only a path of this archive or a page of
+Homes (`weiterNach`).
 
 ## Who gets in
 
@@ -204,7 +223,7 @@ page says so).
   without an extension, and its state is in the query, so `/?…`, a fetch
   of `/`, its assets and a bearer still reach it). The supervisor adds
   `X-API-Key` itself; Caddy's headers and Authelia's cookie stay behind.
-  While closed, other GETs redirect to `/tresor`.
+  While closed, other GETs redirect to `/tresor?zurueck=<the page>`.
 - An agent or a program outside (`/p/<person>/…`, the prefix stripped by
   Caddy, past Authelia): `Authorization: Bearer <a key from the vault>`
   (archiv#68): while open, a live key whose program holds Nachrichten for

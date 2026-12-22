@@ -77,9 +77,9 @@ var meldungen = map[string]string{
 	"aufr-an":       "Eingeschaltet. Das Archiv zählt jetzt, welche alten Mails es beim Anbieter löschen könnte; gelöscht wird erst, wenn du es unten bestätigst.",
 	"aufr-aus":      "Ausgeschaltet. Das Archiv löscht beim Anbieter nichts mehr.",
 	"aufr-los":      "Bestätigt. Das Archiv löscht die alten Mails jetzt beim Anbieter, danach einmal im Monat, solange es offen ist.",
-	"mail-zu":       "Öffne dein Archiv, dann tipp noch einmal auf den Link aus Paperless: Er führt dann zur Mail.",
 	"whatsapp":      "Gespeichert. Das Archiv liest deine WhatsApp-Sicherung gleich ein.",
-	"passkey-weg":   "Der Passkey ist entfernt; er öffnet das Archiv nicht mehr.",
+	"passkey-neu":   "Eingerichtet. Ab jetzt öffnest du dein Archiv mit dem Fingerabdruck.",
+	"passkey-weg":   "Entfernt. Dieser Fingerabdruck öffnet das Archiv nicht mehr.",
 	"person-ja":     "Gemerkt: Das ist dieselbe Person.",
 	"person-nein":   "Gemerkt: Das sind verschiedene Personen. Das Archiv fragt nicht wieder.",
 	"zusammen":      "Die beiden sind jetzt eine Person.",
@@ -295,7 +295,7 @@ func (w *Web) archivOderTuer(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		http.Redirect(rw, r, "/tresor", http.StatusSeeOther)
+		zurTuer(rw, r)
 		return
 	}
 	seite(rw, http.StatusLocked, "Archiv abgeschlossen", "<p>"+saysAbgeschlossen+`</p><p><a href="/tresor">Archiv öffnen</a></p>`, "")
@@ -353,6 +353,7 @@ func (w *Web) seiten() *http.ServeMux {
 	mux.HandleFunc("POST /tresor/oeffnen", w.oeffnen)
 	mux.HandleFunc("GET /tresor/passkey/optionen", w.passkeyOptionen)
 	mux.HandleFunc("POST /tresor/oeffnen-passkey", w.oeffnenPasskey)
+	mux.HandleFunc("POST /tresor/passkey/neu", w.passkeyNeu)
 	mux.HandleFunc("POST /tresor/passkey/weg", w.passkeyWeg)
 	mux.HandleFunc("POST /tresor/abschliessen", w.abschliessen)
 	mux.HandleFunc("POST /tresor/signal", w.signal)
@@ -481,14 +482,10 @@ func (w *Web) oeffnen(rw http.ResponseWriter, r *http.Request) {
 		w.antwort(rw, r, http.StatusBadRequest, "", saysPasswortFalsch)
 		return
 	}
-	warZu := w.Tresor.Stand().Zustand == Verschlossen
 	err := w.Tresor.Oeffnen(r.Context(), pw, w.Freigaben.ausFormular(r))
 	switch {
-	case err == nil && warZu && r.PostFormValue("pk_id") != "":
-		// the password opened a closed vault: it is the right one to keep for the passkey
-		w.antwort(rw, r, http.StatusOK, w.passkeyNachOeffnen(r, pw), "")
 	case err == nil:
-		http.Redirect(rw, r, cmp.Or(w.zurueckNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
+		http.Redirect(rw, r, cmp.Or(w.weiterNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
 	case errors.Is(err, ErrFalschesPasswort):
 		time.Sleep(time.Second) // a guess costs time, on top of scrypt
 		w.antwort(rw, r, http.StatusForbidden, "", saysPasswortFalsch)
@@ -641,31 +638,7 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 	case Verschlossen:
 		b.WriteString(oben("Dein Archiv", ""))
 		meldungenText(&b, meldung, fehler)
-		b.WriteString(`<section class=karte><h2>Abgeschlossen</h2><div class=flaeche>`)
-		frei, fragt := w.freigabenWahl()
-		zurueck := ""
-		if z := w.zurueckNach(r.URL.Query().Get("zurueck")); z != "" { // Homes' „Archiv öffnen“ (homes ADR 0005 §8)
-			zurueck = `<input type=hidden name=zurueck value="` + esc(z) + `">`
-		}
-		if fragt {
-			b.WriteString(frei)
-		}
-		// a passkey, once there is one, is the way in; the password the second (owner 2026-11-29)
-		fokus, klasse := " autofocus", "voll"
-		if len(w.Passkeys.Liste()) > 0 {
-			fokus, klasse = "", ""
-			b.WriteString(`<form method=post action="/tresor/oeffnen-passkey" id=mit-passkey hidden><input type=hidden name=id><input type=hidden name=prf>` + zurueck + knopf("Mit Passkey öffnen", "Öffne das Archiv …", "voll") + `</form><p class=k id=oder-passwort hidden>oder mit dem Archiv-Passwort:</p>`)
-		}
-		fmt.Fprintf(&b, `<form method=post action="/tresor/oeffnen" class=feld id=mit-passwort>
-<input name=konto autocomplete=username value="%s" hidden>
-<label>Archiv-Passwort<input type=password name=passwort autocomplete=current-password required%s></label>
-<label class=haken id=passkey-neu hidden><input type=checkbox name=pk_neu value=1> Künftig mit Passkey öffnen (dieses Gerät fragt nach Fingerabdruck oder PIN)</label>
-<input type=hidden name=pk_id><input type=hidden name=pk_salt><input type=hidden name=pk_prf>
-%s%s</form>`, esc("Archiv "+w.Person), fokus, zurueck, knopf("Archiv öffnen", "Öffne das Archiv …", klasse))
-		if !fragt {
-			b.WriteString(frei)
-		}
-		b.WriteString(`</div></section>`)
+		w.tuer(&b, r, fehler)
 		b.WriteString(`<div id=briefkasten data-live>` + w.briefkastenText() + `</div>`)
 		w.laeuftJetzt(&b)
 		w.quellenZeile(&b, false)
@@ -1096,7 +1069,7 @@ func seite(rw http.ResponseWriter, code int, titel, body, extra string) {
 		kopf = `<header class=oben><a class=zurueck href="/tresor">‹ Dein Archiv</a></header><h1>` + esc(titel) + `</h1>`
 	}
 	fmt.Fprintf(rw, `<!doctype html><html lang=de><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=color-scheme content="dark light"><title>%s</title><style>%s</style>%s</head><body><main>%s%s%s</main></body></html>`,
-		esc(titel), css+bauCSS+telCSS, skript+bauSkript+telSkript, kopf, body, extra)
+		esc(titel), css+bauCSS+telCSS, skript+tuerSkript+bauSkript+telSkript, kopf, body, extra)
 }
 
 // skript: a pressed button says at once what runs (data-laeuft). A form
@@ -1136,38 +1109,20 @@ document.addEventListener('focusout',function(e){var i=feld(e.target);if(!i||!i.
 document.addEventListener('submit',function(e){var b=e.submitter||e.target.querySelector('button');if(!b||!b.dataset.laeuft)return;setTimeout(function(){b.textContent=b.dataset.laeuft;b.disabled=true;b.setAttribute('aria-busy','true')},0)});
 document.addEventListener('submit',function(e){var f=e.target,s=e.submitter;if(!f.classList.contains('sofort')||f.dataset.ohne||!window.fetch||!window.DOMParser||!window.URLSearchParams)return;e.preventDefault();
 var d=new FormData(f);if(s&&s.name)d.append(s.name,s.value);
-fetch(f.action,{method:'POST',body:new URLSearchParams(d),credentials:'same-origin'}).then(function(r){return r.text().then(function(t){return {r:r,t:t}})}).then(function(x){
+fetch(f.action,{method:'POST',body:new URLSearchParams(d),credentials:'same-origin'}).then(function(r){return r.text().then(function(t){return {r:r,t:t}})}).then(function(x){if(x.r.status===423)return location.reload();
 var m=new DOMParser().parseFromString(x.t,'text/html').querySelector('main');if(!m)throw 0;document.querySelector('main').replaceWith(document.importNode(m,true));
 if(x.r.redirected){var u=new URL(x.r.url);u.searchParams.delete('getan');u.searchParams.delete('m');history.replaceState(null,'',u.pathname+u.search)}
 }).catch(function(){f.dataset.ohne=1;if(f.requestSubmit)f.requestSubmit(s);else f.submit()})});
 document.addEventListener('DOMContentLoaded',function(){var z=location.hash.length>1&&document.getElementById(location.hash.slice(1)),d=z&&z.querySelector('details');if(d)d.open=true});
+document.addEventListener('DOMContentLoaded',function(){var u=new URL(location);if(u.searchParams.has('m')){u.searchParams.delete('m');history.replaceState(null,'',u)}}); // said once
 document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('.baum'),d=b&&b.querySelector('[data-du]');if(!d)return;var r=d.getBoundingClientRect(),c=b.getBoundingClientRect();b.scrollLeft+=r.left-c.left-(c.width-r.width)/2});
-document.addEventListener('DOMContentLoaded',function(){
-if(!window.PublicKeyCredential||!window.fetch)return;
-['passkey-neu','mit-passkey','oder-passwort'].forEach(function(i){var e=document.getElementById(i);if(e)e.hidden=false});
-function ab(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
-function b64(buf){var u=new Uint8Array(buf),s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-function sag(form,text){var p=form.parentNode.querySelector('.passkey-fehler');if(!p){p=document.createElement('p');p.className='meldung fehler passkey-fehler';p.setAttribute('role','alert');form.parentNode.insertBefore(p,form)}p.textContent=text;var b=form.querySelector('button');if(b){b.disabled=false;b.removeAttribute('aria-busy')}}
-function optionen(){return fetch('/tresor/passkey/optionen',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json()})}
-var pw=document.getElementById('mit-passwort');
-if(pw)pw.addEventListener('submit',function(e){var h=pw.querySelector('[name=pk_neu]');if(!h||!h.checked||pw.dataset.fertig)return;e.preventDefault();e.stopImmediatePropagation();
-optionen().then(function(o){var salt=ab(o.salt);return navigator.credentials.create({publicKey:{rp:{id:o.rpId,name:'Archiv'},user:{id:ab(o.user.id),name:o.user.name,displayName:o.user.name},challenge:ab(o.challenge),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{residentKey:'required',userVerification:'required'},extensions:{prf:{eval:{first:salt}}}}}).then(function(c){
-var x=c.getClientExtensionResults().prf||{};pw.pk_id.value=c.id;pw.pk_salt.value=o.salt;
-if(x.results&&x.results.first)return b64(x.results.first);if(!x.enabled)return '';
-return navigator.credentials.get({publicKey:{rpId:o.rpId,challenge:ab(o.challenge),allowCredentials:[{type:'public-key',id:c.rawId}],userVerification:'required',extensions:{prf:{eval:{first:salt}}}}}).then(function(a){var r=a.getClientExtensionResults().prf;return r&&r.results&&r.results.first?b64(r.results.first):''})})
-}).then(function(prf){pw.pk_prf.value=prf;pw.dataset.fertig=1;pw.submit()}).catch(function(){sag(pw,'Der Passkey wurde nicht angelegt. Das Archiv öffnet sich trotzdem, wenn du den Haken entfernst.')})});
-var mp=document.getElementById('mit-passkey');
-if(mp)mp.addEventListener('submit',function(e){if(mp.dataset.fertig)return;e.preventDefault();e.stopImmediatePropagation();
-optionen().then(function(o){var by={};o.credentials.forEach(function(c){by[c.id]={first:ab(c.salt)}});
-return navigator.credentials.get({publicKey:{rpId:o.rpId,challenge:ab(o.challenge),allowCredentials:o.credentials.map(function(c){return {type:'public-key',id:ab(c.id)}}),userVerification:'required',extensions:{prf:{evalByCredential:by}}}})}).then(function(a){var r=a.getClientExtensionResults().prf;if(!r||!r.results||!r.results.first)throw 0;mp.elements.namedItem('id').value=a.id;mp.elements.namedItem('prf').value=b64(r.results.first);[].forEach.call(document.querySelectorAll('[form=mit-passwort]'),function(i){if(i.type==='checkbox'&&!i.checked)return;var h=document.createElement('input');h.type='hidden';h.name=i.name;h.value=i.value;mp.appendChild(h)});mp.dataset.fertig=1;mp.submit()}).catch(function(){sag(mp,'Das hat nicht geklappt. Öffne das Archiv mit deinem Archiv-Passwort.')})});
-});
 document.addEventListener('DOMContentLoaded',function(){
 if(!window.EventSource||!window.fetch||!window.DOMParser)return;
 var warte=document.querySelector('[data-bis-bereit]'),live=document.querySelector('[data-live]');if(!warte&&!live)return;
 function beschaeftigt(el){var a=document.activeElement;if(a&&el.contains(a)&&(a.tagName==='INPUT'||a.tagName==='BUTTON'))return true;return [].some.call(el.querySelectorAll('input:not([hidden])'),function(i){return i.value&&i.value!==i.defaultValue})}
 function tauschen(alt,neu){[].forEach.call(alt.querySelectorAll('details[id]'),function(d){var n=neu.querySelector('#'+d.id);if(n)n.open=d.open});alt.replaceWith(neu)}
 var zeit=null,laeuft=false,nochmal=false;
-function holen(){if(laeuft){nochmal=true;return}laeuft=true;
+function holen(){if(document.body.dataset.wartet)return;if(laeuft){nochmal=true;return}laeuft=true;
 var ziel=warte?'/tresor/stand':location.pathname+location.search;
 fetch(ziel,{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.ok?r.text():null}).then(function(t){if(!t)return;
 if(warte){try{if(JSON.parse(t).bereit)location.reload()}catch(e){}return}
@@ -1176,7 +1131,7 @@ if(neu.join()!==alt.join()){var m=document.querySelector('main');if(!beschaeftig
 [].forEach.call(doc.querySelectorAll('[data-live]'),function(n){var a=document.getElementById(n.id);if(a&&a.innerHTML!==n.innerHTML&&!beschaeftigt(a))tauschen(a,document.importNode(n,true))})
 }).catch(function(){}).then(function(){laeuft=false;if(nochmal){nochmal=false;bald()}})}
 function bald(){clearTimeout(zeit);zeit=setTimeout(holen,300)}
-var es=new EventSource('/tresor/live');es.addEventListener('neu',bald);
+var es=new EventSource('/tresor/live');es.addEventListener('neu',bald);if(warte)es.addEventListener('open',bald);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)bald()});
 });
 </script>`

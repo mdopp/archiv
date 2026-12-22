@@ -640,7 +640,7 @@ func TestUmfeldSeite(t *testing.T) {
 	}
 
 	wt.tt.Abschliessen(context.Background(), "test")
-	if rec := wt.rufe("GET", "/tresor/umfeld", anna, nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tresor" {
+	if rec := wt.rufe("GET", "/tresor/umfeld", anna, nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tresor?zurueck=%2Ftresor%2Fumfeld" {
 		t.Fatalf("closed: %d %v", rec.Code, rec.Header())
 	}
 	if rec := wt.rufe("POST", "/tresor/umfeld/verbergen", anna, url.Values{"id": {"p-ben"}, "art": {""}}); rec.Code != http.StatusLocked {
