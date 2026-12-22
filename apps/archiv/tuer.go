@@ -2,10 +2,15 @@ package main
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
+	"sync"
+	"time"
 )
 
 // The closed page: one button, „Mit Fingerabdruck öffnen“, once a passkey
@@ -56,6 +61,42 @@ func (w *Web) tuer(b *strings.Builder, r *http.Request, fehler string) {
 	fmt.Fprintf(b, `</div></section><section class=karte id=angebot data-weiter="%s" hidden><h2>Dein Archiv ist offen</h2><div class=flaeche><h3>Nächstes Mal mit Fingerabdruck?</h3>
 <p>Dann musst du das Archiv-Passwort hier nicht mehr eintippen. Es bleibt gültig, falls dein Handy einmal weg ist.</p><p id=angebot-fehler class="meldung fehler" role=alert hidden></p>
 <div class=knoepfe><button type=button class=voll id=angebot-ja>Ja, einrichten</button><button type=button class=leise id=angebot-nein>Nicht jetzt</button></div></div></section>`, esc(cmp.Or(weiter, "/tresor?m=offen")))
+}
+
+const saysBremse = "Das Archiv-Passwort war mehrmals falsch. Warte %s, dann geht es wieder. Mit Fingerabdruck öffnest du sofort, wenn du ihn eingerichtet hast."
+
+// bremse slows guessing the archive password: after the fifth wrong one in
+// a row the next try waits a minute, then two, four, eight, at most
+// fifteen. mu is held through a try, so tries at once count too. A passkey
+// is not slowed: its secret cannot be guessed, and it is the way in then.
+type bremse struct {
+	mu     sync.Mutex
+	falsch int
+	bis    time.Time
+}
+
+func (b *bremse) war(richtig bool, jetzt time.Time) {
+	if b.falsch++; richtig {
+		b.falsch = 0
+	} else if b.falsch >= 5 {
+		b.bis = jetzt.Add(min(15*time.Minute, time.Minute<<min(b.falsch-5, 4)))
+	}
+}
+
+// richtlinie is the pages' Content-Security-Policy: only their own scripts
+// (by hash) run, nothing loads from or goes elsewhere, nobody frames them.
+var richtlinie = func() string {
+	hashes := ""
+	for _, m := range regexp.MustCompile(`(?s)<script>(.*?)</script>`).FindAllStringSubmatch(skript+tuerSkript+bauSkript+telSkript, -1) {
+		h := sha256.Sum256([]byte(m[1]))
+		hashes += " 'sha256-" + base64.StdEncoding.EncodeToString(h[:]) + "'"
+	}
+	return "default-src 'none'; script-src" + hashes + "; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+}()
+
+// formularziel is where the main page's forms may lead: here, and to Homes.
+func (w *Web) formularziel() string {
+	return "form-action 'self' " + strings.TrimSuffix(strings.Replace(w.PublicURL, "//archiv.", "//www.", 1), "/")
 }
 
 // tuerSkript: the passkey (passkey.go) opens with one tap. An opening with

@@ -128,6 +128,7 @@ type Web struct {
 	Personen    *Personenkarte // „Ist das dieselbe Person?“
 	Umfeld      *Umfeld        // who stands close to whom (nil: not set up)
 	pflege      pflegeZahl     // the Datenpfleger's count (pfleger.go)
+	bremse      bremse         // wrong passwords in a row (tuer.go)
 	Now         func() time.Time
 }
 
@@ -162,8 +163,12 @@ func bearer(r *http.Request) bool {
 }
 
 // zaehltAlsNutzung: what keeps an open vault open. A browser tab left
-// open polls msgvault's status in the background; that is not use.
+// open polls msgvault's status in the background, and the archive's own
+// page fetches itself when something changed (X-Archiv-Live); that is not use.
 func zaehltAlsNutzung(r *http.Request) bool {
+	if r.Header.Get("X-Archiv-Live") != "" {
+		return false
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return true
 	}
@@ -219,11 +224,12 @@ func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 }
 
 // gleicheHerkunft refuses a form posted from another site: a browser
-// names its Origin, and it must be this host.
+// names its Origin, and it must be this host; without one, the site it
+// says it posts from (Sec-Fetch-Site) decides, when it says one.
 func gleicheHerkunft(r *http.Request) bool {
-	o := r.Header.Get("Origin")
-	if o == "" || o == "null" && r.Header.Get("Sec-Fetch-Site") == "same-origin" {
-		return true
+	o, von := r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site")
+	if o == "" || o == "null" {
+		return von == "same-origin" || o == "" && (von == "" || von == "none")
 	}
 	u, err := url.Parse(o)
 	if err != nil {
@@ -482,7 +488,17 @@ func (w *Web) oeffnen(rw http.ResponseWriter, r *http.Request) {
 		w.antwort(rw, r, http.StatusBadRequest, "", saysPasswortFalsch)
 		return
 	}
+	w.bremse.mu.Lock()
+	if d := w.bremse.bis.Sub(w.jetzt()); d > 0 {
+		w.bremse.mu.Unlock()
+		w.antwort(rw, r, http.StatusTooManyRequests, "", fmt.Sprintf(saysBremse, anzahl(int((d+time.Minute-1)/time.Minute), "Minute", "Minuten")))
+		return
+	}
 	err := w.Tresor.Oeffnen(r.Context(), pw, w.Freigaben.ausFormular(r))
+	if err == nil || errors.Is(err, ErrFalschesPasswort) {
+		w.bremse.war(err == nil, w.jetzt())
+	}
+	w.bremse.mu.Unlock()
 	switch {
 	case err == nil:
 		http.Redirect(rw, r, cmp.Or(w.weiterNach(r.PostFormValue("zurueck")), "/tresor?m=offen"), http.StatusSeeOther)
@@ -679,6 +695,7 @@ func (w *Web) tresorSeite(rw http.ResponseWriter, r *http.Request, code int, mel
 		}
 		b.WriteString(saysAdminLiest + `</p>`)
 	}
+	rw.Header().Add("Content-Security-Policy", w.formularziel())
 	seite(rw, code, "Archiv", b.String(), "")
 }
 
@@ -1063,6 +1080,9 @@ func maskiert(tel string) string {
 func seite(rw http.ResponseWriter, code int, titel, body, extra string) {
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 	rw.Header().Set("Cache-Control", "no-store")
+	rw.Header().Set("X-Content-Type-Options", "nosniff")
+	rw.Header().Set("Referrer-Policy", "same-origin")
+	rw.Header().Add("Content-Security-Policy", richtlinie)
 	rw.WriteHeader(code)
 	kopf := ""
 	if titel != "Archiv" {
@@ -1124,7 +1144,7 @@ function tauschen(alt,neu){[].forEach.call(alt.querySelectorAll('details[id]'),f
 var zeit=null,laeuft=false,nochmal=false;
 function holen(){if(document.body.dataset.wartet)return;if(laeuft){nochmal=true;return}laeuft=true;
 var ziel=warte?'/tresor/stand':location.pathname+location.search;
-fetch(ziel,{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.ok?r.text():null}).then(function(t){if(!t)return;
+fetch(ziel,{credentials:'same-origin',cache:'no-store',headers:{'X-Archiv-Live':'1'}}).then(function(r){return r.ok?r.text():null}).then(function(t){if(!t)return;
 if(warte){try{if(JSON.parse(t).bereit)location.reload()}catch(e){}return}
 var doc=new DOMParser().parseFromString(t,'text/html'),neu=[].map.call(doc.querySelectorAll('[data-live]'),function(n){return n.id}),alt=[].map.call(document.querySelectorAll('[data-live]'),function(n){return n.id});
 if(neu.join()!==alt.join()){var m=document.querySelector('main');if(!beschaeftigt(m))location.reload();return}
@@ -1132,7 +1152,7 @@ if(neu.join()!==alt.join()){var m=document.querySelector('main');if(!beschaeftig
 }).catch(function(){}).then(function(){laeuft=false;if(nochmal){nochmal=false;bald()}})}
 function bald(){clearTimeout(zeit);zeit=setTimeout(holen,300)}
 var es=new EventSource('/tresor/live');es.addEventListener('neu',bald);if(warte)es.addEventListener('open',bald);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)bald()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)bald()});addEventListener('pageshow',function(e){if(e.persisted)location.reload()}); // a page the browser kept
 });
 </script>`
 

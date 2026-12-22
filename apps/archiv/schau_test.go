@@ -42,6 +42,7 @@ func TestSchau(t *testing.T) {
 		schauFamilie(t, ut, innen)
 	}
 	// what main.go gives the page: the kept grants, live pages, packets that wait
+	wt.w.PublicURL = "https://archiv.localhost/" // Homes is https://www.localhost
 	wt.w.Freigaben, wt.w.Puls = &Freigabenwahl{Datei: filepath.Join(t.TempDir(), "freigaben.json")}, &Puls{}
 	wt.w.Freigaben.merken(wt.w.Freigaben.Letzte())
 	wt.tt.Tresor.Geaendert = wt.w.Puls.Senden
