@@ -329,9 +329,7 @@ func (w *Web) entscheiden(rw http.ResponseWriter, r *http.Request) {
 	}
 	err = w.Personen.API.Entscheiden(r.Context(), id, antwort == "ja", token)
 	w.Personen.Vergessen() // what the page shows next is fetched again, with fresh tokens
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	var f *apiFehler
 	switch {
 	case err == nil:
@@ -467,9 +465,7 @@ func (w *Web) zusammen(rw http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		log.Printf("archiv: Person %d in Person %d zusammengeführt (von Hand)", b, a)
-		if w.Geaendert != nil {
-			w.Geaendert()
-		}
+		w.geaendert()
 		http.Redirect(rw, r, "/tresor?tab=fragen&m=zusammen#karte-personen", http.StatusSeeOther)
 	case errors.Is(err, errVeraltet):
 		w.vorschauSeite(rw, r, a, b, saysZusammenVeraltet)

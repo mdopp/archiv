@@ -77,7 +77,6 @@ type Postbote struct {
 	SozialNeu  func(Innen) // a social export went into the vault: the net takes it (sozial.go)
 
 	mu           sync.Mutex
-	laeuft       string
 	gang         Gang
 	zurueck      map[string]time.Time // a failed packet or file: when to try again
 	signalFalsch bool                 // the passphrase failed: no backup is tried until a new one is entered
@@ -110,6 +109,12 @@ func (p *Postbote) gangSetzen(f func(*Gang)) {
 	p.geaendert()
 }
 
+// beginnen says what the Postbote does now; the returned func ends it.
+func (p *Postbote) beginnen(g Gang) func() {
+	p.gangSetzen(func(x *Gang) { *x = g })
+	return func() { p.gangSetzen(func(x *Gang) { *x = Gang{} }) }
+}
+
 func (p *Postbote) now() time.Time {
 	if p.Now != nil {
 		return p.Now()
@@ -120,7 +125,7 @@ func (p *Postbote) now() time.Time {
 func (p *Postbote) Laeuft() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.laeuft
+	return p.gang.Was
 }
 
 func (p *Postbote) geaendert() {
@@ -272,18 +277,7 @@ func (p *Postbote) whatsappZustellen(ctx context.Context, innen Innen, d Datei, 
 	if p.Arbeit != nil {
 		defer p.Arbeit()()
 	}
-	p.mu.Lock()
-	p.laeuft = d.Rel
-	p.gang = Gang{Was: d.Rel, Quelle: "whatsapp", Seit: p.now()}
-	p.mu.Unlock()
-	p.geaendert()
-	defer func() {
-		p.mu.Lock()
-		p.laeuft = ""
-		p.gang = Gang{}
-		p.mu.Unlock()
-		p.geaendert()
-	}()
+	defer p.beginnen(Gang{Was: d.Rel, Quelle: "whatsapp", Seit: p.now()})()
 	fehler := func(satz string, grund error) error {
 		log.Printf("archiv: WhatsApp %s: %v", d.Rel, grund)
 		if ctx.Err() == nil {
@@ -403,18 +397,7 @@ func (p *Postbote) SignalZustellen(ctx context.Context, innen Innen, d Datei, pa
 	if p.Arbeit != nil {
 		defer p.Arbeit()()
 	}
-	p.mu.Lock()
-	p.laeuft = d.Rel
-	p.gang = Gang{Was: d.Rel, Quelle: "signal", Seit: p.now()}
-	p.mu.Unlock()
-	p.geaendert()
-	defer func() {
-		p.mu.Lock()
-		p.laeuft = ""
-		p.gang = Gang{}
-		p.mu.Unlock()
-		p.geaendert()
-	}()
+	defer p.beginnen(Gang{Was: d.Rel, Quelle: "signal", Seit: p.now()})()
 	fehler := func(satz string, grund error) error {
 		log.Printf("archiv: Signal %s: %v", d.Rel, grund)
 		if ctx.Err() == nil {
@@ -582,18 +565,7 @@ func (p *Postbote) SMSZustellen(ctx context.Context, innen Innen, id age.Identit
 	if telefon == "" {
 		return errOhneNummer // the page says it: the number is missing
 	}
-	p.mu.Lock()
-	p.laeuft = d.Rel
-	p.gang = Gang{Was: d.Rel, Quelle: "sms", Seit: p.now()}
-	p.mu.Unlock()
-	p.geaendert()
-	defer func() {
-		p.mu.Lock()
-		p.laeuft = ""
-		p.gang = Gang{}
-		p.mu.Unlock()
-		p.geaendert()
-	}()
+	defer p.beginnen(Gang{Was: d.Rel, Quelle: "sms", Seit: p.now()})()
 	fehler := func(satz string, grund error) error {
 		log.Printf("archiv: SMS %s: %v", d.Rel, grund)
 		if ctx.Err() == nil {
@@ -720,18 +692,7 @@ func (p *Postbote) Zustellen(ctx context.Context, innen Innen, id age.Identity, 
 	if p.Arbeit != nil {
 		defer p.Arbeit()()
 	}
-	p.mu.Lock()
-	p.laeuft = name
-	p.gang = Gang{Was: name, Seit: p.now()}
-	p.mu.Unlock()
-	p.geaendert()
-	defer func() {
-		p.mu.Lock()
-		p.laeuft = ""
-		p.gang = Gang{}
-		p.mu.Unlock()
-		p.geaendert()
-	}()
+	defer p.beginnen(Gang{Was: name, Seit: p.now()})()
 	quelle := "signal"
 	fehler := func(satz string, grund error) error {
 		log.Printf("archiv: Paket %s: %v", name, grund)

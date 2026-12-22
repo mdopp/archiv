@@ -390,9 +390,7 @@ func (w *Web) entscheidenV2(rw http.ResponseWriter, r *http.Request) {
 			erg[e.ID] = "ok"
 		}
 	}
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	homesJSON(rw, http.StatusOK, map[string]any{"ergebnis": erg})
 }
 

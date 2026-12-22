@@ -304,11 +304,3 @@ func ueberschreibenUndLoeschen(pfad string) error {
 	}
 	return os.Remove(pfad)
 }
-
-func imapJSON(host, benutzer, passwort string) ([]byte, error) {
-	host, benutzer = strings.TrimSpace(host), strings.TrimSpace(benutzer)
-	if host == "" || benutzer == "" || passwort == "" {
-		return nil, errFormat
-	}
-	return json.Marshal(imapZugang{Host: host, Benutzer: benutzer, Passwort: passwort})
-}

@@ -145,9 +145,7 @@ func (w *Web) umfeldSchluessel(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Umfeld.Jetzt()
-	if w.Geaendert != nil {
-		w.Geaendert()
-	}
+	w.geaendert()
 	http.Redirect(rw, r, "/tresor/quellen?m=umfeld", http.StatusSeeOther)
 }
 

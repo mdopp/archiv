@@ -348,8 +348,7 @@ func (p *Postbote) sozialZustellen(ctx context.Context, innen Innen, id age.Iden
 	if p.Arbeit != nil {
 		defer p.Arbeit()()
 	}
-	p.gangSetzen(func(g *Gang) { *g = Gang{Was: d.Rel, Quelle: "sozial", Seit: p.now()} })
-	defer p.gangSetzen(func(g *Gang) { *g = Gang{} })
+	defer p.beginnen(Gang{Was: d.Rel, Quelle: "sozial", Seit: p.now()})()
 	fehler := func(satz string, grund error) error {
 		log.Printf("archiv: Export %s: %v", d.Rel, grund)
 		if ctx.Err() == nil {
