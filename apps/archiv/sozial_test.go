@@ -81,16 +81,18 @@ func TestSocialExportsAreToldByTheirContent(t *testing.T) {
 		{"LinkedIn CSV alone, with BOM", append([]byte("\ufeff"), linkedinConnections...), "linkedin", 2},
 	}
 	for _, f := range fall {
-		q, es, err := sozialLesen(datei(t, f.inhalt))
-		if err != nil || q != f.quelle || len(es) != f.n {
-			t.Fatalf("%s: %q %d %v", f.was, q, len(es), err)
+		x, err := sozialLesen(datei(t, f.inhalt))
+		if err != nil || x.quelle != f.quelle || len(x.leute) != f.n {
+			t.Fatalf("%s: %q %d %v", f.was, x.quelle, len(x.leute), err)
 		}
 	}
-	_, es, _ := sozialLesen(datei(t, []byte(facebookFreundeJSON)))
+	x, _ := sozialLesen(datei(t, []byte(facebookFreundeJSON)))
+	es := x.leute
 	if es[1].Name != "Jürgen Groß" || es[0].Seit != "2014-06-30" {
 		t.Fatalf("Facebook's escaping or time: %+v", es)
 	}
-	_, es, _ = sozialLesen(datei(t, []byte(linkedinConnections)))
+	x, _ = sozialLesen(datei(t, []byte(linkedinConnections)))
+	es = x.leute
 	want := sozialEintrag{Quelle: "linkedin", Name: "Stefan Ostermann", Mail: "s.ostermann@example.org", Firma: "ACME GmbH, Köln", Position: "Softwareentwickler", Seit: "2019-03-12"}
 	if es[0] != want || es[1].Mail != "" {
 		t.Fatalf("LinkedIn: %+v", es)
@@ -107,12 +109,12 @@ func TestOtherFilesAreNoSocialExport(t *testing.T) {
 		"text":                     []byte("Hallo"),
 		"empty":                    nil,
 	} {
-		if _, _, err := sozialLesen(datei(t, inhalt)); err != errSozialFremd {
+		if _, err := sozialLesen(datei(t, inhalt)); err != errSozialFremd {
 			t.Fatalf("%s: %v", was, err)
 		}
 	}
 	html := zipMit(t, map[string]string{"connections/friends/your_friends.html": "<html></html>"})
-	if _, _, err := sozialLesen(datei(t, html)); err != errSozialHTML {
+	if _, err := sozialLesen(datei(t, html)); err != errSozialHTML {
 		t.Fatalf("Facebook's HTML export: %v", err)
 	}
 }

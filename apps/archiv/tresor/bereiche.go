@@ -71,6 +71,7 @@ var eintraege = []eintrag{
 	{"whatsapp-stand", Nachrichten, false},
 	{"mail-aufraeumen.json", Nachrichten, false},
 	{"nachrichten/ereignisse.json", Nachrichten, false}, // who added whom, who sent which card (Fürs Telefonbuch)
+	{"nachrichten/messenger.json", Nachrichten, false},  // Facebook's threads as the exports brought them
 	{"kalender", Kontakte, true},
 	{"kontakte", Kontakte, true},
 	{"kontakte-relais", Kontakte, false},

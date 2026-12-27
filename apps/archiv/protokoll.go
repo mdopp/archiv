@@ -15,17 +15,21 @@ import (
 
 // Zahlen are what one import into msgvault brought.
 type Zahlen struct {
-	SMS      int `json:"sms"`
-	MMS      int `json:"mms"`
-	Anrufe   int `json:"anrufe"`
-	Anhaenge int `json:"anhaenge"`
-	Mails    int `json:"mails,omitempty"`
-	WhatsApp int `json:"whatsapp,omitempty"`
-	Signal   int `json:"signal,omitempty"` // new messages from msgvault's import-signal
-	Sozial   int `json:"sozial,omitempty"` // friends or connections in a social export (sozial.go)
+	SMS        int  `json:"sms"`
+	MMS        int  `json:"mms"`
+	Anrufe     int  `json:"anrufe"`
+	Anhaenge   int  `json:"anhaenge"`
+	Mails      int  `json:"mails,omitempty"`
+	WhatsApp   int  `json:"whatsapp,omitempty"`
+	Signal     int  `json:"signal,omitempty"`      // new messages from msgvault's import-signal
+	Sozial     int  `json:"sozial,omitempty"`      // friends or connections in a social export (sozial.go)
+	SozialPost int  `json:"sozial_post,omitempty"` // new messages of it (sozial_nachrichten.go)
+	OhnePost   bool `json:"ohne_post,omitempty"`   // the export held no message at all
 }
 
-func (z Zahlen) Nachrichten() int { return z.SMS + z.MMS + z.Mails + z.WhatsApp + z.Signal }
+func (z Zahlen) Nachrichten() int {
+	return z.SMS + z.MMS + z.Mails + z.WhatsApp + z.Signal + z.SozialPost
+}
 
 // Eingelesen is the last packet or backup of a source that went into msgvault.
 type Eingelesen struct {

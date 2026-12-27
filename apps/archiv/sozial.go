@@ -30,7 +30,7 @@ import (
 // Informationen herunterladen“ (JSON) or LinkedIn's data archive and shares
 // the file to the Homes app; the app recognises it, encrypts it on the
 // phone to the Briefkasten's key and uploads it to /eingang/sozial/<name>.age.
-// Homes never reads it. While the vault is open the Postbote decrypts it
+// Homes never reads it. The messages in it: sozial_nachrichten.go. While the vault is open the Postbote decrypts it
 // into the work folder, reads the friends or connections and keeps them in
 // the vault (umfeld/sozial.json), additive: an entry is never removed.
 //
@@ -52,13 +52,14 @@ const (
 
 const (
 	saysSozialKaputt = "Die Datei %s ließ sich nicht entschlüsseln. Sie bleibt im Eingang; teile sie aus der Homes-App noch einmal."
-	saysSozialFremd  = "Die Datei %s ist weder Facebooks Freundesliste noch LinkedIns Connections.csv. Sie wurde aus dem Eingang genommen."
+	saysSozialFremd  = "Die Datei %s ist weder Facebooks Freundesliste noch LinkedIns Connections.csv, und Nachrichten sind auch nicht darin. Sie wurde aus dem Eingang genommen."
 	saysSozialHTML   = "Der Facebook-Export %s ist im Format HTML. Lade ihn bei Facebook noch einmal im Format JSON herunter und teile ihn dann."
 )
 
 var (
-	errSozialFremd = errors.New("kein Facebook- oder LinkedIn-Export")
-	errSozialHTML  = errors.New("Facebook-Export als HTML")
+	errSozialFremd   = errors.New("kein Facebook- oder LinkedIn-Export")
+	errSozialHTML    = errors.New("Facebook-Export als HTML")
+	errSozialOhneIch = errors.New("Export ohne den eigenen Namen")
 )
 
 // sozialEintrag is one friend or connection: where from, the name, and
@@ -113,35 +114,39 @@ func sozialMischen(alt, neu []sozialEintrag) []sozialEintrag {
 // sozialLesen reads one export by its content, not its name: a ZIP
 // (Facebook's or LinkedIn's whole archive), Facebook's friends JSON, or
 // LinkedIn's Connections.csv. Anything else is errSozialFremd.
-func sozialLesen(pfad string) (quelle string, es []sozialEintrag, err error) {
+func sozialLesen(pfad string) (sozialExport, error) {
 	if z, zerr := zip.OpenReader(pfad); zerr == nil {
 		defer z.Close()
 		return sozialAusZip(&z.Reader)
 	}
 	f, err := os.Open(pfad)
 	if err != nil {
-		return "", nil, err
+		return sozialExport{}, err
 	}
 	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, sozialMax+1))
 	if err != nil {
-		return "", nil, err
+		return sozialExport{}, err
 	}
 	if len(b) > sozialMax {
-		return "", nil, errSozialFremd
+		return sozialExport{}, errSozialFremd
 	}
 	return sozialAusText(b)
 }
 
 // sozialAusText is a single file: JSON is Facebook's, else LinkedIn's CSV.
-func sozialAusText(b []byte) (string, []sozialEintrag, error) {
+func sozialAusText(b []byte) (sozialExport, error) {
 	b = bytes.TrimPrefix(b, []byte("\ufeff"))
 	if t := bytes.TrimSpace(b); len(t) > 0 && t[0] == '{' {
 		es, err := facebookLesen(t)
-		return "facebook", es, err
+		return sozialExport{quelle: "facebook", leute: es}, err
+	}
+	x := sozialExport{quelle: "linkedin"}
+	if linkedinPost(b, &x) == nil {
+		return x, nil
 	}
 	es, err := linkedinLesen(b)
-	return "linkedin", es, err
+	return sozialExport{quelle: "linkedin", leute: es}, err
 }
 
 // facebookFreunde are where Facebook's JSON export has kept the friends
@@ -164,32 +169,62 @@ func facebookFreundeDatei(name string) (json, html bool) {
 	return false, false
 }
 
-func sozialAusZip(z *zip.Reader) (string, []sozialEintrag, error) {
-	html := false
+// sozialAusZip reads all of an export that is ours: the friends or
+// connections, the messages, the person's own name.
+func sozialAusZip(z *zip.Reader) (sozialExport, error) {
+	x, html, gelesen := sozialExport{}, false, 0
 	for _, f := range z.File {
-		j, h := facebookFreundeDatei(f.Name)
-		html = html || h
-		switch {
-		case j:
-			b, err := zipLesen(f)
-			if err != nil {
-				return "", nil, err
-			}
-			es, err := facebookLesen(b)
-			return "facebook", es, err
-		case strings.EqualFold(path.Base(f.Name), "Connections.csv"):
-			b, err := zipLesen(f)
-			if err != nil {
-				return "", nil, err
-			}
-			es, err := linkedinLesen(b)
-			return "linkedin", es, err
+		lesen, quelle := sozialTeil(f.Name)
+		if lesen == nil {
+			_, h := facebookFreundeDatei(f.Name)
+			html = html || h || strings.HasSuffix(f.Name, "/message_1.html")
+			continue
 		}
+		b, err := zipLesen(f)
+		if err != nil {
+			return x, err
+		}
+		if gelesen += len(b); gelesen > sozialSummeMax {
+			return x, errSozialFremd
+		}
+		if err := lesen(b, &x); err != nil {
+			return x, err
+		}
+		x.quelle = quelle
 	}
-	if html {
-		return "facebook", nil, errSozialHTML
+	switch {
+	case x.quelle != "" && (x.leute != nil || x.faeden != nil):
+		return x, nil
+	case html:
+		return x, errSozialHTML
 	}
-	return "", nil, errSozialFremd
+	return x, errSozialFremd
+}
+
+// sozialTeil is how the file name of an export is read, nil when it is not.
+func sozialTeil(name string) (func([]byte, *sozialExport) error, string) {
+	if freunde, _ := facebookFreundeDatei(name); freunde {
+		return func(b []byte, x *sozialExport) (err error) { x.leute, err = facebookLesen(b); return err }, "facebook"
+	}
+	if m := facebookFadenDatei.FindStringSubmatch(name); m != nil && m[1] != "." && m[1] != ".." {
+		return func(b []byte, x *sozialExport) error {
+			f, err := facebookFaden(b)
+			x.dazu(m[1], f)
+			return err
+		}, "facebook"
+	}
+	if facebookProfilDatei.MatchString(name) {
+		return func(b []byte, x *sozialExport) error { x.ich = facebookIch(b); return nil }, "facebook"
+	}
+	switch strings.ToLower(path.Base(name)) {
+	case "connections.csv":
+		return func(b []byte, x *sozialExport) (err error) { x.leute, err = linkedinLesen(b); return err }, "linkedin"
+	case "messages.csv":
+		return linkedinPost, "linkedin"
+	case "profile.csv":
+		return func(b []byte, x *sozialExport) error { x.ich = linkedinIch(b); return nil }, "linkedin"
+	}
+	return nil, ""
 }
 
 func zipLesen(f *zip.File) ([]byte, error) {
@@ -365,7 +400,7 @@ func (p *Postbote) sozialZustellen(ctx context.Context, innen Innen, id age.Iden
 	if err := ageAuspacken(d.Pfad, klartext, id); err != nil {
 		return fehler(fmt.Sprintf(saysSozialKaputt, d.Rel), err)
 	}
-	quelle, es, err := sozialLesen(klartext)
+	x, err := sozialLesen(klartext)
 	if err != nil {
 		satz := fmt.Sprintf(saysSozialFremd, d.Rel)
 		if errors.Is(err, errSozialHTML) {
@@ -377,16 +412,29 @@ func (p *Postbote) sozialZustellen(ctx context.Context, innen Innen, id age.Iden
 		fehler(satz, err)
 		return nil // nothing to try again
 	}
-	alle := sozialMischen(sozialLaden(innen), es)
-	if err := innen.jsonSchreiben(fachSozial, sozialDatei{Format: sozialFormat, Version: sozialVersion, Eintraege: alle}); err != nil {
+	if len(x.leute) > 0 {
+		alle := sozialMischen(sozialLaden(innen), x.leute)
+		if err := innen.jsonSchreiben(fachSozial, sozialDatei{Format: sozialFormat, Version: sozialVersion, Eintraege: alle}); err != nil {
+			return fehler(fmt.Sprintf(saysUebernahme, d.Rel), err)
+		}
+	}
+	neu, err := p.sozialPost(ctx, innen, x)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	ohneIch := errors.Is(err, errSozialOhneIch)
+	if err != nil && !ohneIch {
 		return fehler(fmt.Sprintf(saysUebernahme, d.Rel), err)
 	}
 	if err := os.Remove(d.Pfad); err != nil {
 		return fehler(fmt.Sprintf(saysUebernahme, d.Rel), err)
 	}
-	log.Printf("archiv: Export %s eingelesen: %d Einträge von %s", d.Rel, len(es), quelle)
+	log.Printf("archiv: Export %s eingelesen: %d Einträge, %d neue Nachrichten von %s", d.Rel, len(x.leute), neu, x.quelle)
 	p.Protokoll.FehlerWeg("sozial") // an earlier export's sentence is answered by this one
-	p.Protokoll.Eingelesen("sozial", d.Rel, Zahlen{Sozial: len(es)}, p.now())
+	p.Protokoll.Eingelesen("sozial", d.Rel, Zahlen{Sozial: len(x.leute), SozialPost: neu, OhnePost: x.nachrichten() == 0}, p.now())
+	if ohneIch { // the friends are in; the messages need another export
+		fehler(fmt.Sprintf(saysSozialOhneIch, d.Rel), err)
+	}
 	if p.SozialNeu != nil {
 		p.SozialNeu(innen)
 	}
@@ -467,6 +515,15 @@ func (u *Umfeld) SozialNeu(innen Innen) {
 	}
 }
 
+// sozialPostZeile is how many messages the exports brought so far, "" for none.
+func (w *Web) sozialPostZeile() string {
+	ein, _, _ := w.Protokoll.Kopie()
+	if e := ein["sozial"]; e.Summe > 0 {
+		return ", " + anzahl(e.Summe, "Nachricht", "Nachrichten")
+	}
+	return ""
+}
+
 // sozialKarte is the sources' card for Facebook and LinkedIn: how the
 // exports come, that mail cannot bring them, and what the vault holds.
 func (w *Web) sozialKarte(b *strings.Builder, offen bool, qa quelleAuf) {
@@ -479,7 +536,7 @@ func (w *Web) sozialKarte(b *strings.Builder, offen bool, qa quelleAuf) {
 	}
 	zeile := w.letzteZeile("sozial", "Eintrag", "Einträge")
 	if len(je) > 0 && zeile != "meldet einen Fehler" {
-		zeile = anzahl(je["facebook"], "Freund", "Freunde") + ", " + anzahl(je["linkedin"], "Kontakt", "Kontakte")
+		zeile = anzahl(je["facebook"], "Freund", "Freunde") + ", " + anzahl(je["linkedin"], "Kontakt", "Kontakte") + w.sozialPostZeile()
 	}
 	quelleKopf(b, qa, "sozial", "Facebook und LinkedIn", zeile)
 	if offen && auf {
@@ -492,8 +549,16 @@ func (w *Web) sozialKarte(b *strings.Builder, offen bool, qa quelleAuf) {
 	if n := wartende(w.Eingang)["sozial"].Wartend; n > 0 {
 		fmt.Fprintf(b, `<p>%s im Eingang, verschlüsselt. Beim Öffnen kommen sie ins Archiv.</p>`, esc(anzahl(n, "Datei wartet", "Dateien warten")))
 	}
+	ein, _, _ := w.Protokoll.Kopie()
+	if e, da := ein["sozial"]; da {
+		if z := e.Zahlen; z.OhnePost {
+			b.WriteString(`<p>Im letzten Export waren keine Nachrichten. Willst du sie auch im Archiv haben, kreuze beim Herunterladen „Nachrichten“ an.</p>`)
+		} else {
+			fmt.Fprintf(b, `<p>Der letzte Export brachte %s. Du findest sie über die Suche.</p>`, esc(anzahl(z.SozialPost, "neue Nachricht", "neue Nachrichten")))
+		}
+	}
 	w.fehlerVon(b, "sozial")
-	b.WriteString(`<p class=k>So kommen sie her: Bei Facebook „Deine Informationen herunterladen“ (Format JSON, mindestens „Freunde“), bei LinkedIn „Kopie deiner Daten anfordern“ (mit „Kontakte“). Die Datei auf dem Handy teilen → „Ins Archiv“ (Homes-App). Die App verschlüsselt sie schon auf dem Handy für dein Archiv.</p>`)
+	b.WriteString(`<p class=k>So kommen sie her: Bei Facebook „Deine Informationen herunterladen“ (Format JSON, mit „Freunde“, „Nachrichten“ und „Profilinformationen“), bei LinkedIn „Kopie deiner Daten anfordern“ (mit „Kontakte“, „Nachrichten“ und „Profil“). Bilder aus den Nachrichten kommen nicht mit. Die Datei auf dem Handy teilen → „Ins Archiv“ (Homes-App). Die App verschlüsselt sie schon auf dem Handy für dein Archiv.</p>`)
 	b.WriteString(`<p class=k>Eine E-Mail-Weiterleitung geht hier nicht: Facebook und LinkedIn schicken nur einen Link, der ihre Anmeldung braucht, nie die Daten selbst.</p>`)
 	b.WriteString(`<p class=k>Die Namen helfen bei „+ Beziehung“ und als Grund bei „Steht nahe“. Sie bleiben in deinem Archiv: kein Kontakt wird angelegt, kein Adressbuch geändert.</p>` + quelleEnde)
 }

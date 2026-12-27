@@ -515,8 +515,9 @@ Owner, 2026-11-11 („Runterladen würde ich ja, aber das ist entweder ein
 macht den Rest“).
 
 1. The person downloads Facebook's „Deine Informationen herunterladen“
-   (format **JSON**, at least „Freunde“) or LinkedIn's „Kopie deiner Daten
-   anfordern“ (with „Kontakte“) on the phone, and shares the file (the
+   (format **JSON**, with „Freunde“, „Nachrichten“ and
+   „Profilinformationen“) or LinkedIn's „Kopie deiner Daten
+   anfordern“ (with „Kontakte“, „Nachrichten“ and „Profil“) on the phone, and shares the file (the
    ZIP as it is, or the friends JSON or `Connections.csv` alone) to the
    Homes app's „Ins Archiv“.
 2. The app tells the export by its structure (a ZIP by its entry names,
@@ -539,6 +540,21 @@ macht den Rest“).
    removed. The file leaves the inbox. One that cannot be decrypted stays
    and the card says so; one that is no export (or Facebook's HTML
    format) is taken out with the sentence, since no later try could read it.
+
+5. **The messages in it** (`sozial_nachrichten.go`, archiv#93) go into
+   msgvault, one of each however often an export is shared. Facebook's
+   (`messages/<inbox|archived_threads|…>/<thread>/message_N.json`) through
+   `import-messenger`: it numbers a thread's messages by their place, so
+   the vault keeps every thread whole (`nachrichten/messenger.json`, it
+   only grows; a split or later export is merged into it) and hands over
+   whole threads. LinkedIn's `messages.csv`, which msgvault cannot read,
+   as mails of the account `<name>@linkedin.messages` through
+   `import-maildir`, the same bytes at every export. Which messages are
+   the person's own needs her name: from the profile file, else the one
+   name in all conversations (of at least two); unclear: the friends are
+   taken, the messages are not, and the card says what to tick. Pictures
+   and files stay out („[Bild]“, „[Datei]“). Against the real msgvault, by
+   hand: `ARCHIV_MSGVAULT=<binary> go test -run Echt ./apps/archiv`.
 
 What they do in Umfeld: a LinkedIn connection is the card with its e-mail
 (if the connection shared one), else, as a Facebook friend, the one node of

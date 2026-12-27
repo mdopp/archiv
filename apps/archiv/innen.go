@@ -53,8 +53,9 @@ var (
 	fachSignalPassphrase   = Fach{tresor.Nachrichten, "signal-passphrase"}   // the 30 digits: Signal is read only while open
 	fachWhatsAppStand      = Fach{tresor.Nachrichten, "whatsapp-stand"}      // which database was imported last
 	fachMailAufraeumen     = Fach{tresor.Nachrichten, "mail-aufraeumen.json"}
-	fachKontakteRelais     = Fach{tresor.Kontakte, "kontakte-relais"}    // the password msgvault logs into the relay with
-	fachKontakteVerbunden  = Fach{tresor.Kontakte, "kontakte-verbunden"} // the relay's URL once msgvault is connected to it
+	fachMessenger          = Fach{tresor.Nachrichten, "nachrichten/messenger.json"} // Facebook's threads, whole (sozial_nachrichten.go)
+	fachKontakteRelais     = Fach{tresor.Kontakte, "kontakte-relais"}               // the password msgvault logs into the relay with
+	fachKontakteVerbunden  = Fach{tresor.Kontakte, "kontakte-verbunden"}            // the relay's URL once msgvault is connected to it
 	fachSozial             = Fach{tresor.Kontakte, "umfeld/sozial.json"}
 	fachImmichSchluessel   = Fach{tresor.Fotos, "immich-schluessel"} // the person's Immich API key
 	fachNetz               = Fach{tresor.Beziehungen, "umfeld/netz.json"}
