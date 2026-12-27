@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 )
@@ -168,10 +170,19 @@ func TestEchtMsgvaultKeepsOneOfEachMessage(t *testing.T) {
 	}
 	h := neuesPostHaus(t)
 	h.pb.Run, h.pb.Msgvault = execAusfuehrer{}, bin
-	init := msgvaultImportMaildir(bin, h.innen.Home(), "", "")
-	init.Args = []string{"init-db"}
-	if a, err := h.pb.Run.Run(context.Background(), init); err != nil || a.Code != 0 {
-		t.Fatalf("init-db: %v %s", err, a.Text)
+	os.MkdirAll(h.innen.Home(), 0o700)
+	os.WriteFile(filepath.Join(h.innen.Home(), "config.toml"), []byte("[server]\ndaemon_auto_start = false\napi_port = 18093\nbind_addr = \"127.0.0.1\"\napi_key = \"test\"\n"), 0o600)
+	dienst := msgvaultServe(bin, h.innen.Home())
+	ctx, halt := context.WithCancel(context.Background())
+	fertig := make(chan struct{})
+	go func() { defer close(fertig); (execAusfuehrer{}).Run(ctx, dienst) }()
+	defer func() { halt(); <-fertig }()
+	for range 100 {
+		if c, err := net.Dial("tcp", "127.0.0.1:18093"); err == nil {
+			c.Close()
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	profil := map[string]string{"messages/inbox/juergen_1/message_1.json": fbFaden(fbDrei, fbZwei), "p/profile_information/profile_information.json": fbProfil}
 	li := map[string]string{"messages.csv": liPost, "Profile.csv": "First Name,Last Name\nAnna,Beispiel\n"}
@@ -181,8 +192,7 @@ func TestEchtMsgvaultKeepsOneOfEachMessage(t *testing.T) {
 			t.Fatalf("export %d stayed: %+v", i, f)
 		}
 	}
-	init.Args = []string{"stats"}
-	a, err := h.pb.Run.Run(context.Background(), init)
+	a, err := h.pb.Run.Run(ctx, Befehl{Pfad: bin, Args: []string{"stats"}, Env: dienst.Env})
 	t.Log(a.Text)
 	if m := regexp.MustCompile(`Messages:\s+(\d+)`).FindStringSubmatch(a.Text); err != nil || m == nil || m[1] != "6" {
 		t.Fatalf("want 3 of Facebook and 3 of LinkedIn: %v", err)

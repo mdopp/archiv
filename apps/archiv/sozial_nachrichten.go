@@ -73,6 +73,7 @@ type messengerDatei struct {
 
 var (
 	facebookFadenDatei  = regexp.MustCompile(`(?:^|/)messages/(?:inbox|archived_threads|filtered_threads|message_requests|e2ee_cutover)/([^/\\]+)/message_\d+\.json$`)
+	messengerFehler     = regexp.MustCompile(`(?m)^\s*Errors:\s+[1-9]`)
 	facebookProfilDatei = regexp.MustCompile(`(?:^|/)profile_information/profile_information\.json$`)
 )
 
@@ -335,8 +336,12 @@ func (p *Postbote) messengerAblegen(ctx context.Context, innen Innen, home, dir 
 			return 0, err
 		}
 	}
-	if _, err := p.msgvaultLauf(ctx, msgvaultImportMessenger(p.Msgvault, home, dir, adresse(alt.Ich, facebookKonto))); err != nil {
+	text, err := p.msgvaultLauf(ctx, msgvaultImportMessenger(p.Msgvault, home, dir, adresse(alt.Ich, facebookKonto)))
+	if err != nil {
 		return 0, err
+	}
+	if messengerFehler.MatchString(text) { // it exits 0 though a message was not kept
+		return 0, fmt.Errorf("msgvault import-messenger: %s", fehlerzeilen(text))
 	}
 	return neu, innen.jsonSchreiben(fachMessenger, alt) // last: a failed import counts them again next time
 }
