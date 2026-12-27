@@ -98,4 +98,6 @@
 # while open sends her stated relations, the persons without a card and her „verstorben“ marks to her book
 # „Familie“ in Homes, the card on Fragen, the deletion a month later; homesPosten keeps a caller's deadline): apps/
 # at 29,292, the minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
-29293 apps
+# 29,782: raised 2026-12-27 with the messages out of Facebook's and LinkedIn's exports (archiv#95, +488):
+# apps/ at 29,781 production lines, the need + 1; the owner: „Beides ja“ to about 490 lines.
+29782 apps

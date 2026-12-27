@@ -168,6 +168,13 @@ func msgvaultImportMaildir(bin, home, maildir, konto string) Befehl {
 	return Befehl{Pfad: bin, Args: []string{"import-maildir", maildir, "--identifier", konto, "--no-resume"}, Env: msgvaultUmgebung(home)}
 }
 
+// msgvaultImportMessenger imports Facebook's threads from a folder shaped as
+// its export (sozial_nachrichten.go wrote it); ich is the person's address
+// there. --no-resume as for the Maildir. It adds and updates, never deletes.
+func msgvaultImportMessenger(bin, home, dir, ich string) Befehl {
+	return Befehl{Pfad: bin, Args: []string{"import-messenger", dir, "--me", ich, "--no-resume"}, Env: msgvaultUmgebung(home)}
+}
+
 // msgvaultAddCardDAV connects msgvault to the person's address book
 // through the relay (relais.go): the relay's URL and user on argv, its
 // password on stdin (add-carddav reads a piped password there), never
