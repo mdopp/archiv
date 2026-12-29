@@ -1,0 +1,21 @@
+# What belongs to the owner (github.com/mdopp/blaupause, regeln/pruefung.md P1).
+# GitHub reads this file from main, never from the pull request. The last matching line wins.
+
+# the checks themselves and what they measure against
+/.github/                 @mdopp
+/scripts/                 @mdopp
+**/testdata/              @mdopp
+
+# the rules and decisions
+/AGENTS.md                @mdopp
+/CLAUDE.md                @mdopp
+/docs/adr/                @mdopp
+
+# what runs, and from where
+**/Containerfile          @mdopp
+**/go.mod                 @mdopp
+**/package.json           @mdopp
+
+# the vault and what may open it
+/apps/archiv/tresor/      @mdopp
+/docs/                    @mdopp
