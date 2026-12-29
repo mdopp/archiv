@@ -1,5 +1,8 @@
 # Working in this repo
 
+This project follows the household's Blaupause, https://github.com/mdopp/blaupause (`regeln/`):
+security, look, documentation, size, working with the owner, review. A rule is changed there, not here.
+
 Read the Werkstatt guide before you change anything here: `/opt/werkstatt/guide/AGENTS.md`,
 then `/opt/werkstatt/guide/apps.md` (it is also Claude Code's managed CLAUDE.md in the Werkstatt).
 Outside the Werkstatt, the same guide is `werkstatt/guide/` in github.com/mdopp/laib.
