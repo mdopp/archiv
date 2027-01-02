@@ -18,6 +18,8 @@
 #
 # usage: integration.sh <image>
 set -euo pipefail
+# a page is read whole, then searched (grep … <<<"$(curl …)"): in a pipe grep -q ends early, curl fails,
+# and with pipefail a word that is there counts as missing
 IMG=$1
 FUSE=(--device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined)
 PW='Integration-Passwort-42'
@@ -136,10 +138,10 @@ warte 180 '.zustand == "offen" and .bereit == true'
 echo "open and msgvault answers"
 sudo grep -q '^age1' "$D/data/briefkasten.pub" || fail "no public key outside the vault"
 
-curl -fsS "${H[@]}" "$U/" | grep -qi msgvault || fail "/ while open is not msgvault's UI"
+grep -qi msgvault <<<"$(curl -fsS "${H[@]}" "$U/")" || fail "/ while open is not msgvault's UI"
 curl -fsS "${H[@]}" "$U/api/v1/stats" | jq -e '.total_messages == 0' || fail "the person's request did not carry the key"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer falsch' "$U/api/v1/stats")" = 401 ] || fail "a bearer the vault never gave was not refused"
-if sudo find "$D/data/tresor" -name 'msgvault*' -o -name 'api-key' -o -name 'config.toml' -o -name 'zugriffe*' | grep -q .; then fail "plain names in the cipher dir"; fi
+if [ -n "$(sudo find "$D/data/tresor" -name 'msgvault*' -o -name 'api-key' -o -name 'config.toml' -o -name 'zugriffe*')" ]; then fail "plain names in the cipher dir"; fi
 # archiv#68: the person's request went through the Nachrichten program's key, and the vault's protocol (inside it) says so
 docker exec archiv grep -q '"programm":"nachrichten","bereich":"nachrichten","recht":"lesen","was":"msgvault:/api/v1/stats"' /run/tresor/zugriffe.jsonl || fail "the access is not in the vault's protocol"
 
@@ -183,8 +185,8 @@ arbeit_leer
 docker exec archiv test -s /run/tresor/signal-passphrase || fail "the passphrase is not inside the vault"
 [ "$(docker exec archiv stat -c %a /run/tresor/signal-passphrase)" = 600 ] || fail "the passphrase file is not 0600"
 if sudo test -e "$D/data/schluessel/signal"; then fail "the passphrase is outside the vault"; fi
-curl -fsS "${H[@]}" "$U/tresor/quellen" | grep -q "hinterlegt am" || fail "the keys are not shown as stored"
-if curl -fsS "${H[@]}" "$U/tresor/quellen" | grep -q "$PASSPHRASE"; then fail "the passphrase is shown"; fi
+grep -q "hinterlegt am" <<<"$(curl -fsS "${H[@]}" "$U/tresor/quellen")" || fail "the keys are not shown as stored"
+if grep -q "$PASSPHRASE" <<<"$(curl -fsS "${H[@]}" "$U/tresor/quellen")"; then fail "the passphrase is shown"; fi
 
 echo "Signal: a real backup, decrypted inside the vault and read by msgvault's import-signal"
 # The backup is made here with the image's own signalbackup-tools: a dummy
@@ -502,7 +504,7 @@ for _ in $(seq 30); do curl -fsS "$U2/healthz" >/dev/null 2>&1 && break; sleep 1
 code=$(curl -s -o /dev/null -w '%{http_code}' "${H[@]}" --data-urlencode "passwort=$PW" --data-urlencode "wiederholung=$PW" "$U2/tresor/anlegen")
 [ "$code" = 303 ] || fail2 "anlegen: $code"
 warte2() { # warte2 <seconds> <text on the page>
-  for _ in $(seq "$1"); do curl -fsS "${H[@]}" "$U2/tresor/quellen" 2>/dev/null | grep -qF "$2" && return 0; sleep 1; done
+  for _ in $(seq "$1"); do grep -qF "$2" <<<"$(curl -fsS "${H[@]}" "$U2/tresor/quellen" 2>/dev/null)" && return 0; sleep 1; done
   curl -sS "${H[@]}" "$U2/tresor/quellen" | sed -n '/karte-kontakte/,/<\/section>/p' >&2
   fail2 "waited $1 s for: $2"
 }
@@ -566,8 +568,8 @@ docker exec archiv2 sh -c 'cat /run/tresor/kontakte/handy-kontakte.json' | jq -e
 nachher=$(stand_radicale)
 code=$(curl -s -o /dev/null -w '%{http_code}' "${H[@]}" -X POST "$U2/tresor/abgleich")
 [ "$code" = 303 ] || fail2 "Jetzt abgleichen: $code"
-for _ in $(seq 60); do curl -fsS "${H[@]}" "$U2/tresor" | grep -q "auf dem Handy gelöscht" || break; sleep 1; done
-if curl -fsS "${H[@]}" "$U2/tresor" | grep -q "auf dem Handy gelöscht"; then fail2 "a card back on the phone is still marked"; fi
+for _ in $(seq 60); do grep -q "auf dem Handy gelöscht" <<<"$(curl -fsS "${H[@]}" "$U2/tresor")" || break; sleep 1; done
+if grep -q "auf dem Handy gelöscht" <<<"$(curl -fsS "${H[@]}" "$U2/tresor")"; then fail2 "a card back on the phone is still marked"; fi
 docker exec archiv2 sh -c 'cat /run/tresor/kontakte/handy-kontakte.json' | jq -e '[.karten[] | select(.auf_dem_handy_geloescht_am != null)] | length == 0' || fail2 "the store still marks the card"
 curl -fsS "${H[@]}" "$U2/api/v1/people" | jq -e '.people | length == 2' || fail2 "the card back made a second person"
 
