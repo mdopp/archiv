@@ -32,7 +32,10 @@ COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY *.go *.yml ./
 COPY tresor/*.go ./tresor/
+COPY lizenzen/*.go ./lizenzen/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags=-s -o /archiv .
+# the licenses of what is inside, read from what was just linked; a part that may not simply be named stops the build
+RUN go run ./lizenzen . . > /THIRD_PARTY.txt
 
 FROM docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
 # gocryptfs + fuse3 (fusermount3): the vault. python3: wa-crypt-tools, for WhatsApp later.
@@ -50,6 +53,10 @@ RUN python3 -m venv /opt/wa-crypt-tools \
 COPY --from=msgvault /usr/local/bin/msgvault /usr/local/bin/msgvault
 COPY --from=signal /signalbackup-tools /usr/local/bin/signalbackup-tools
 COPY --from=build /archiv /usr/local/bin/archiv
+# the programs of others beside it: their licenses, and where the source of exactly this build is
+COPY --from=build /THIRD_PARTY.txt /licenses/
+COPY --from=signal /src/LICENSE /licenses/signalbackup-tools.txt
+COPY programme.txt /licenses/
 # The supervisor runs as the container's root: it mounts FUSE (/dev/fuse
 # and CAP_SYS_ADMIN in the container's own user namespace, see README).
 # Under rootless podman that root is the box's unprivileged service user.
