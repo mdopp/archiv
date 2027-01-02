@@ -100,4 +100,4 @@
 # at 29,292, the minimum; owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved.
 # 29,782: raised 2026-12-27 with the messages out of Facebook's and LinkedIn's exports (archiv#95, +488):
 # apps/ at 29,781 production lines, the need + 1; the owner: „Beides ja“ to about 490 lines.
-29906 apps  # 29782 -> 29906: the list of licenses the build writes (homes-android#495); waits for the owner's yes. 
+29906 apps  # 29782 -> 29906: the list of licenses the build writes (homes-android#495); the owner 2027-01-02: „Den Rest auch machen“. 
