@@ -1,0 +1,11 @@
+Programs of others in this image, unchanged and started as programs of their own:
+
+signalbackup-tools, GPL-3.0 (signalbackup-tools.txt)
+  https://github.com/bepaald/signalbackup-tools, the tag and commit in the Containerfile
+wa-crypt-tools, GPL-3.0 (the same license text)
+  https://github.com/ElDavoo/wa-crypt-tools, the version in the Containerfile
+msgvault, MIT
+  https://github.com/mdopp/msgvault, the version in the Containerfile
+The Debian packages: their licenses are in /usr/share/doc.
+
+The Containerfile: https://github.com/mdopp/archiv/blob/main/apps/archiv/Containerfile
