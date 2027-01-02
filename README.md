@@ -80,3 +80,14 @@ Made in the Werkstatt (`laib-app new archiv`).
 
 Details, what is proven on the box and what is not, are in
 [apps/archiv/README.md](apps/archiv/README.md).
+
+## License
+
+Copyright 2026-2027 Michael Dopp. [Apache License 2.0](LICENSE): use it, change it,
+sell it, also without showing your code. Keep the [NOTICE](NOTICE) with its name
+in what you pass on. A contribution comes under the same license.
+
+The image also carries two programs of others, unchanged and started as programs of
+their own: [signalbackup-tools](https://github.com/bepaald/signalbackup-tools) and
+[wa-crypt-tools](https://github.com/ElDavoo/wa-crypt-tools), both GPL-3.0. Their
+license holds for them, not for this project.
